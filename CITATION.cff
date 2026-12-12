@@ -7,6 +7,7 @@ authors:
 - family-names: Czajkowski
   given-names: Mikołaj
   orcid: https://orcid.org/0000-0001-5118-2308
+doi: 10.5281/zenodo.25133492
 repository-code: https://github.com/czaj/BoxCox
 url: https://github.com/czaj/BoxCox
 references:
