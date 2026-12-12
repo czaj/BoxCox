@@ -1,0 +1,35 @@
+{
+  "title": "BoxCox: Box–Cox regression in MATLAB",
+  "upload_type": "software",
+  "description": "<p>MATLAB code for maximum likelihood estimation of regressions with Box–Cox transformations of the dependent and explanatory variables.</p><p>Please cite the software (with the version used) and the methodological sources listed in the README.</p>",
+  "creators": [
+    {
+      "name": "Czajkowski, Mikołaj",
+      "affiliation": "University of Warsaw",
+      "orcid": "0000-0001-5118-2308"
+    }
+  ],
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "keywords": [
+    "Box-Cox transformation",
+    "regression",
+    "functional form",
+    "benefit transfer",
+    "MATLAB"
+  ],
+  "language": "eng",
+  "related_identifiers": [
+    {
+      "identifier": "10.1016/j.ecolecon.2017.01.005",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    }
+  ],
+  "communities": [
+    {
+      "identifier": "czaj"
+    }
+  ]
+}
