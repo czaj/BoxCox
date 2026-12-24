@@ -231,6 +231,9 @@ else
 end
 
 if isfield(EstimOpt, 'NotActive') == 0 || numel(EstimOpt.NotActive) == 0 || length(EstimOpt.NotActive) ~= sum(EstimOpt.TransActive == 0 & EstimOpt.TransActive0 == 1,2)
+    if any(EstimOpt.TransActive == 0 & EstimOpt.TransActive0 == 1)
+        error('BOXCOX:NotActive','EstimOpt.TransActive fixes %d transformation parameter(s): give their values in EstimOpt.NotActive (one for each, in the order of EstimOpt.TransStruct)',sum(EstimOpt.TransActive == 0 & EstimOpt.TransActive0 == 1,2))
+    end
     EstimOpt.NotActive = zeros(1,0);
 else
     EstimOpt.NotActive = EstimOpt.NotActive(:)';
