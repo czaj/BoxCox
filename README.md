@@ -25,6 +25,8 @@ The standard deviation of the error is multiplied by `abs((z^lambda - 1)/lambda)
 
 The likelihood is that of `y`: it contains the Jacobian of the transformation of the dependent variable, `(lambda - 1)*log(y)` or `log(alpha) + alpha*y`.
 
+Keep the variables of an exponential transformation at a moderate scale: `exp(theta*x)` overflows during the search when `theta*x` gets large, and `fminunc` then stops with `returned Inf`.
+
 ## Requirements
 
 - MATLAB with the Optimization Toolbox (`fminunc`) and the Statistics and Machine Learning Toolbox (`regress`, `normcdf`; `unifrnd` and `normrnd` in `BOXCOX_loop` and the demo). Tested with R2026b.
@@ -107,7 +109,7 @@ LL at convergence: -3636.5523
 | `TolFun`, `TolX` | `EPS` | Tolerances of `fminunc`. |
 | `EPS` | 1e-12 | Default tolerance; also the value below which `abs(lambda)` is treated as 0 (logarithm). |
 | `FunValCheck`, `Diagnostics` | `'on'`, `'on'` | Passed to `fminunc`; `Diagnostics = 'off'` shortens the output. |
-| `NamesY`, `NamesA`, `NamesH` | `'Y'`, `'1'`, `'2'`, ... | Names for the table (cell arrays of character vectors). |
+| `NamesY`, `NamesA`, `NamesH` | `'Y'`, `'1'`, `'2'`, ... | Names for the table (cell arrays of character vectors or string arrays). |
 | `spacing`, `precision` | 4, 4 | Layout of the printed table. |
 
 ## Standard errors
@@ -137,7 +139,7 @@ The table is printed and nothing is written to disk. The returned structure hold
 | `exitf`, `output`, `g`, `b0_old` | Exit flag, output structure and gradient of `fminunc`; starting values used. |
 | `EstimOpt`, `OptimOpt` | Options as used. |
 
-`BOXCOX` sets the display format of the session to `shortG` and `compact`.
+`BOXCOX` sets the display format of the session to `shortG` and `compact`. Its output function (`outputf` of Tools) leaves the estimates in the global variable `B_backup`, which the models of the DCE package take as starting values when the number of parameters is the same: run `clear global B_backup` before estimating such a model in the same session.
 
 ## Tests
 
@@ -152,3 +154,7 @@ Mikołaj Czajkowski. *BoxCox: Box–Cox regression in MATLAB*. Zenodo, [doi:10.5
 - **Power transformations of the response or regressors.** Box & Cox (1964). [An Analysis of Transformations](https://doi.org/10.1111/j.2517-6161.1964.tb00553.x).
 
 - **Functional form in international benefit transfer: a nine-country application.** Czajkowski et al. (2017). [Choosing a Functional Form for an International Benefit Transfer: Evidence from a Nine-country Valuation Experiment](https://doi.org/10.1016/j.ecolecon.2017.01.005).
+
+## Licence
+
+Creative Commons Attribution 4.0 International (CC BY 4.0), see `LICENSE`. The code comes without warranty of any kind.
