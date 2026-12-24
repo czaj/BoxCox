@@ -19,7 +19,7 @@ Each variable has its own entry in `EstimOpt.TransStruct`:
 | negative number, dependent variable | exponential: `exp(alpha*y)`, `alpha > 0` | `log(alpha)` | `Theta0`: `exp(alpha)` |
 | `NaN` or 0 | none | | `NaN` |
 
-Variables with the same number share one parameter (for example `[1 NaN 1 1]`: one `lambda` for Y and two regressors). A regressor that shares the negative number of the dependent variable is transformed with the same `alpha`.
+Variables with the same number share one parameter (for example `[1 NaN 1 1]`: one `lambda` for Y and two regressors). A regressor that shares the negative number of the dependent variable is transformed with the same `alpha`; a variance variable that shares it enters with `theta = log(alpha)`, and its row of the table shows `alpha`, not `exp(alpha)`.
 
 The standard deviation of the error is multiplied by `abs((z^lambda - 1)/lambda)` for a Box–Cox entry and by `exp(theta*z)` for an exponential entry of each column `z` of `INPUT.Xh`. A Box–Cox variance variable must be greater than 1; if the minimum of one of them is not, every Box–Cox variance variable is shifted so that its minimum is 1.01 and a warning is printed.
 
@@ -92,9 +92,9 @@ Results saved to: <current folder>\boxcox_results.xlsx
 - `INPUT.Xa`: n-by-NVARA regressors. A constant is not added: include a column of ones.
 - `INPUT.Xh` (optional): n-by-NVARH variables of the error variance.
 
-Missing values are not handled: remove the rows with `NaN` first (otherwise `fminunc` stops with `Objective function is undefined at initial point`).
+Missing values are not handled: remove the rows with `NaN` first (otherwise `fminunc` stops with `Objective function is undefined at initial point` or `returned NaN when evaluated`).
 
-`[Results,LL] = BOXCOX_loop(INPUT,EstimOpt,k)` estimates the model `k` times, the first time from the usual starting values and then from these values multiplied by random factors between 0.3 and 1.8 (set `rng` first to make this repeatable), and returns the run with the highest log-likelihood and the `k` log-likelihoods.
+`[Results,LL] = BOXCOX_loop(INPUT,EstimOpt,k)` estimates the model `k` times, the first time from the usual starting values and then from these values multiplied by random factors between 0.3 and 1.8 (set `rng` first to make this repeatable), and returns the run with the highest log-likelihood and the `k` log-likelihoods. A starting value of 0 stays 0: to vary the exponential transformation parameters, which start at 0 by default, give other values in `EstimOpt.b0`.
 
 ## Options (fields of `EstimOpt`, all optional)
 
@@ -115,7 +115,7 @@ Missing values are not handled: remove the rows with `NaN` first (otherwise `fmi
 | `FunValCheck`, `Diagnostics` | `'on'`, `'on'` | Passed to `fminunc`; `Diagnostics = 'off'` shortens the output. |
 | `NamesY`, `NamesA`, `NamesH` | `'Y'`, `'1'`, `'2'`, ... | Names for the table (cell arrays of character vectors or string arrays). |
 | `spacing`, `precision` | 4, 4 | Layout of the printed table. |
-| `NP`, `NVARA` | rows of Y, columns of Xa | Read from the data. Leave them unset: other values are not checked and give wrong statistics (`LL0`, `stats`). |
+| `NP`, `NVARA` | rows of Y, columns of Xa | Read from the data. Leave them unset: they are not compared with the data, and another `NP` gives wrong statistics (`LL0`, `stats`). `Results.EstimOpt` holds both, so remove them before you use it with other data. |
 | `OutputFile` | no file | Name of a results file. The table and the statistics of the model are written to it (`.xlsx` if the name has no extension; `.csv` and the other formats of `writecell` work as well; an existing sheet is replaced). A name without a folder is taken relative to the current folder. With `BOXCOX_loop` the file is written once, for the run that is returned (that run is estimated once more from its starting values). |
 
 ## Standard errors
@@ -144,7 +144,7 @@ The table is printed. A file is written only if `EstimOpt.OutputFile` is given; 
 | `hess`, `ihess`, `jacobian` | Hessian (or BHHH matrix), its inverse, and the scores (`HessEstFix` 1 and 2). |
 | `exitf`, `output`, `g`, `b0_old` | Exit flag, output structure and gradient of `fminunc`; starting values used. |
 | `EstimOpt`, `OptimOpt` | Options as used. |
-| `OutputFile`, `OutputLog` | Only with `EstimOpt.OutputFile`: full path of the file written (`''` if it could not be written; a warning is printed) and of the diary of the session (`''` if none is on). |
+| `OutputFile`, `OutputLog` | Only with `EstimOpt.OutputFile`: full path of the file written (`''` if it could not be written; a warning is printed) and of the diary of the session (`''` if none is on, or if it was started under a relative name in another folder). |
 
 `BOXCOX` sets the display format of the session to `shortG` and `compact`. Its output function (`outputf` of Tools) leaves the estimates in the global variable `B_backup`, which the models of the DCE package take as starting values when the number of parameters is the same: run `clear global B_backup` before estimating such a model in the same session.
 

@@ -4,10 +4,10 @@ MATLAB code for maximum likelihood regression with Box–Cox or exponential tran
 
 ## Files
 
-- `BOXCOX.m`: `Results = BOXCOX(INPUT,EstimOpt)`, the only function a user calls. Checks the options, estimates with `fminunc`, computes the covariance matrix, prints the table.
+- `BOXCOX.m`: `Results = BOXCOX(INPUT,EstimOpt)`, the function a user calls (or `BOXCOX_loop`). Checks the options, estimates with `fminunc`, computes the covariance matrix, prints the table.
 - `LL_boxcox.m`: negative log-likelihood of each observation for the full parameter vector (one position for Y, each regressor and each variance variable).
 - `LL_boxcox_MATlike.m`: objective for `fminunc`; maps the estimated parameters to the full vector and sums.
-- `BOXCOX_loop.m`: repeated estimation from random starting values; returns the run with the highest log-likelihood (with `EstimOpt.OutputFile` that run is estimated once more, so that the file holds what is returned).
+- `BOXCOX_loop.m`: `[Results,LL] = BOXCOX_loop(INPUT,EstimOpt,k)`, repeated estimation from random starting values; returns the run with the highest log-likelihood (with `EstimOpt.OutputFile` that run is estimated once more, so that the file holds what is returned).
 - `demo.m`: six models on simulated data. `tests/`: `run_BoxCox_tests.m`, `test_boxcox.m`.
 
 ## Running
@@ -26,7 +26,7 @@ MATLAB code for maximum likelihood regression with Box–Cox or exponential tran
 
 - Standard errors from the inverse of the observed Hessian: set `EstimOpt.HessEstFix = 3`. The default (1) is BHHH; do not use 0 for inference (see README, Standard errors). No robust (sandwich) covariance unless the user asks for it.
 - Report estimates with standard errors and significance stars, `***` p<0.01, `**` p<0.05, `*` p<0.10, with the legend, and keep non-significant estimates.
-- The stars printed for `Theta`, `Sigma` and `Lambda` test the reported value against 0. Say what is tested, or compute the relevant test (`Lambda` = 1 linear, `Lambda` = 0 logarithm, `Theta` = 1 no effect) from `Results.bhat` and `Results.ihess`.
+- The stars printed for `Theta`, `Sigma` and `Lambda` test the reported value against 0. Say what is tested, or compute the relevant test (`Lambda` = 1 linear, `Lambda` = 0 logarithm, `Theta` = 1 no effect, which is 0 in `Results.bhat`) from `Results.bhat` and `Results.std`. `Results.ihess`, for joint tests, has no rows for fixed parameters; `Results.bhat` does.
 
 ## Where the results are
 
