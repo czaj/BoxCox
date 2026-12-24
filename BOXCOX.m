@@ -557,3 +557,59 @@ disp(' ')
 disp(['Estimation completed on ' DayName ', ' num2str(clocknote(1)) '-' sprintf('%02.0f',clocknote(2)) '-' sprintf('%02.0f',clocknote(3)) ' at ' sprintf('%02.0f',clocknote(4)) ':' sprintf('%02.0f',clocknote(5)) ':' sprintf('%02.0f',clocknote(6))])
 disp(['Estimation took ' num2str(tocnote) ' seconds ('  num2str(floor(tocnote/(60*60))) ' hours ' num2str(floor(rem(tocnote,60*60)/60)) ' minutes ' num2str(rem(tocnote,60)) ' seconds).']);
 disp(' ');
+
+
+%% optional results file
+
+
+if isfield(EstimOpt,'OutputFile') && ~isempty(EstimOpt.OutputFile) % written only when asked for
+    Results.OutputFile = '';
+    Results.OutputLog = '';
+    fname = char(EstimOpt.OutputFile);
+    [~,~,fext] = fileparts(fname);
+    if isempty(fext)
+        fext = '.xlsx';
+        fname = [fname fext];
+    end
+    if isempty(regexp(fname,'^([A-Za-z]:[\\/]|[\\/])','once')) % a name without a folder is relative to the current folder
+        fname = fullfile(pwd,fname);
+    end
+    if EstimOpt.HessEstFix == 0
+        covtxt = 'inverse of the Hessian returned by fminunc';
+    elseif EstimOpt.HessEstFix == 3
+        covtxt = 'inverse of the numerical (observed) Hessian';
+    else
+        covtxt = 'BHHH (outer product of the scores)';
+    end
+    S_out = cell(9,size(Results.R_out,2));
+    S_out(2:9,1) = {'LL at convergence';'LL of the linear model with a constant only';'1 - LL/LL0';'AICc/n';'n (observations)';'k (parameters)';'Covariance matrix';'Significance'};
+    S_out(2:7,2) = num2cell(Results.stats([2 1 3 4 5 6]));
+    S_out(8:9,2) = {covtxt;'*** p<0.01, ** p<0.05, * p<0.10'};
+    try
+        if any(strcmpi(fext,{'.xlsx','.xls','.xlsm','.xlsb'}))
+            writecell([Results.R_out; S_out],fname,'WriteMode','overwritesheet');
+        else
+            writecell([Results.R_out; S_out],fname);
+        end
+        Results.OutputFile = fname;
+    catch problem
+        cprintf(rgb('DarkOrange'), 'WARNING: Results not written to %s (%s)\n', fname, problem.message)
+    end
+    % the last lines of the output say where the results are
+    if exist('printOutputLinks','file') == 2 % Tools
+        [~,Results.OutputLog] = printOutputLinks(Results.OutputFile);
+    else
+        if isequal(get(0,'Diary'),'on')
+            Results.OutputLog = get(0,'DiaryFile');
+            if isempty(regexp(Results.OutputLog,'^([A-Za-z]:[\\/]|[\\/])','once'))
+                Results.OutputLog = fullfile(pwd,Results.OutputLog);
+            end
+        end
+        if ~isempty(Results.OutputFile)
+            fprintf('Results saved to: %s\n',Results.OutputFile);
+        end
+        if ~isempty(Results.OutputLog)
+            fprintf('Screen output saved to: %s\n',Results.OutputLog);
+        end
+    end
+end

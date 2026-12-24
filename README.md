@@ -58,8 +58,8 @@ EstimOpt.NamesY = {'y'};
 EstimOpt.NamesA = {'const';'x'};
 EstimOpt.HessEstFix = 3;               % standard errors from the inverse of the observed Hessian
 EstimOpt.Diagnostics = 'off';          % no fminunc diagnostics block
+EstimOpt.OutputFile = 'boxcox_results.xlsx';                 % optional: table and statistics in a file
 Results = BOXCOX(INPUT,EstimOpt);
-writecell(Results.R_out,'boxcox_results.xlsx');              % optional: keep the table
 ```
 
 prints the iterations of the optimiser and (R2026b)
@@ -78,6 +78,8 @@ var       coef.      st.err.   p-value
 Sigma    0.5025***    0.0675    0.0000
 
 LL at convergence: -3636.5523
+[...]
+Results saved to: <current folder>\boxcox_results.xlsx
 ```
 
 `demo.m` estimates six further models (both transformations, two parameters, with and without heteroskedasticity) on simulated data: `matlab -batch "addpath('<path>/BoxCox'); addpath(genpath('<path>/Tools')); demo"`, a few seconds.
@@ -114,6 +116,7 @@ Missing values are not handled: remove the rows with `NaN` first (otherwise `fmi
 | `NamesY`, `NamesA`, `NamesH` | `'Y'`, `'1'`, `'2'`, ... | Names for the table (cell arrays of character vectors or string arrays). |
 | `spacing`, `precision` | 4, 4 | Layout of the printed table. |
 | `NP`, `NVARA` | rows of Y, columns of Xa | Read from the data. Leave them unset: other values are not checked and give wrong statistics (`LL0`, `stats`). |
+| `OutputFile` | no file | Name of a results file. The table and the statistics of the model are written to it (`.xlsx` if the name has no extension; `.csv` and the other formats of `writecell` work as well; an existing sheet is replaced). A name without a folder is taken relative to the current folder. |
 
 ## Standard errors
 
@@ -128,7 +131,7 @@ No robust (sandwich) covariance is computed. `p-value` is the two-sided normal t
 
 ## Output
 
-The table is printed and nothing is written to disk. The returned structure holds
+The table is printed. A file is written only if `EstimOpt.OutputFile` is given; the last line of the output is then `Results saved to: <full path>` (and `Screen output saved to: <full path>` if a diary is on), printed through `printOutputLinks` of Tools when that function is on the path. The returned structure holds
 
 | field | content |
 |---|---|
@@ -141,6 +144,7 @@ The table is printed and nothing is written to disk. The returned structure hold
 | `hess`, `ihess`, `jacobian` | Hessian (or BHHH matrix), its inverse, and the scores (`HessEstFix` 1 and 2). |
 | `exitf`, `output`, `g`, `b0_old` | Exit flag, output structure and gradient of `fminunc`; starting values used. |
 | `EstimOpt`, `OptimOpt` | Options as used. |
+| `OutputFile`, `OutputLog` | Only with `EstimOpt.OutputFile`: full path of the file written (`''` if it could not be written; a warning is printed) and of the diary of the session (`''` if none is on). |
 
 `BOXCOX` sets the display format of the session to `shortG` and `compact`. Its output function (`outputf` of Tools) leaves the estimates in the global variable `B_backup`, which the models of the DCE package take as starting values when the number of parameters is the same: run `clear global B_backup` before estimating such a model in the same session.
 

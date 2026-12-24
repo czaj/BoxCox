@@ -101,11 +101,32 @@ IN.Y = abs(IN.Y) + 1;
 assert(strcmp(id,'BOXCOX:NotActive'),'6: TransActive without NotActive');
 msg = failure(IN,struct('TransStruct',[1 NaN]));
 assert(contains(msg,'Incorrect length of transformation parameter indicators'),'6: TransStruct of wrong length');
+
+%% 7. optional results file
+f = fullfile(fileparts(mfilename('fullpath')),'tmp_test_boxcox_output.xlsx');
+deleteIfThere(f);
+cleanup = onCleanup(@() deleteIfThere(f));
+IN = struct('Y',exp(0.2*(X*beta + e)),'Xa',X);
+E = quiet; E.TransStruct = [1 NaN NaN NaN]; E.HessEstFix = 3; E.OutputFile = f;
+[txt,R] = evalc('BOXCOX(IN,E)');
+assert(isfile(f) && strcmp(R.OutputFile,f),'7: results file and Results.OutputFile');
+lines = strtrim(strsplit(strtrim(txt),newline));
+last = lines(max(1,end-1):end);                    % a second line names the diary, if one is on
+assert(any(startsWith(last,'Results saved to: ') & contains(last,'tmp_test_boxcox_output.xlsx')),'7: the end of the output names the file');
+C = readcell(f);
+assert(strcmp(C{1,1},'Box-Cox-exponential regression model') && abs(C{5,2} - R.DetailsA(1,1)) < 1e-9,'7: table in the results file');
+k = find(strcmp(C(:,1),'LL at convergence'));
+assert(isscalar(k) && abs(C{k,2} - R.LL) < 1e-6,'7: statistics in the results file');
+assert(~isfield(estimate(IN,rmfield(E,'OutputFile')),'OutputFile'),'7: no file and no field unless asked for');
 end
 
 %% ------------------------------------------------------------------ helpers
 function R = estimate(IN,E) %#ok<INUSD>
 [~,R] = evalc('BOXCOX(IN,E)');                     % keeps the estimation output off the screen
+end
+
+function deleteIfThere(f)
+if isfile(f), delete(f); end
 end
 
 function [msg,id] = failure(IN,E) %#ok<INUSD>
