@@ -402,7 +402,8 @@ if EstimOpt.HessEstFix == 1
 elseif EstimOpt.HessEstFix == 2
 	Results.jacobian_full = jacobianest(@(B) LL_boxcox(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,B),Results.bhat_full);
 elseif EstimOpt.HessEstFix == 3
-	Results.hess = hessian(@(B) sum(LL_boxcox(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,B),1),Results.bhat_full);
+	b_est = Results.bhat([ones(1,EstimOpt.NVARA),EstimOpt.TransActive(EstimOpt.TransActive0 == 1),1] == 1); ... % the estimated parameters only
+	Results.hess = hessian(@(B) LL_boxcox_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,struct('GradObj','off'),B),b_est);
 end
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.jacobian = Results.jacobian_full; ...
