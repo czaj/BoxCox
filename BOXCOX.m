@@ -323,7 +323,7 @@ if  ~exist('b0','var')
     btmp2 = ones(EstimOpt.NVARBCt,1); % transformation parameters for NVARA
     btmp2(EstimOpt.TransStructNew(EstimOpt.TransActive(1:EstimOpt.NVARA+1) == 1) < 0) = 0; % exponentiation parameters    
     btmp3 = ones(EstimOpt.NVARBCh,1); % transformation parameters for NVARH
-    btmp3(EstimOpt.TransStructNew(EstimOpt.NVARA + 1 + EstimOpt.TransActive(EstimOpt.NVARA+1:end) == 1) < 0) = 0; % exponentiation parameters
+    btmp3(EstimOpt.TransStructNew(EstimOpt.NVARA + 1 + find(EstimOpt.TransActive(EstimOpt.NVARA+2:end) == 1)) < 0) = 0; % exponentiation parameters
     b0 = [b0; btmp2; btmp3; log((stats(4))^0.5)];
 
 %     ones(EstimOpt.NVARBCt,1); % transformation parameters for NVARA
