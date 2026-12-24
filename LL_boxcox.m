@@ -9,7 +9,7 @@ b_xat = b(EstimOpt.NVARA+2:end-EstimOpt.NVARH-1);
 
 % transform variables
 if EstimOpt.TransStructNew(1) > 0
-    if abs(b_yt) > eps_log;
+    if abs(b_yt) >= eps_log;
         tY = (Y.^b_yt-1)/b_yt;
     elseif abs(b_yt) < eps_log
         tY = log(Y);
