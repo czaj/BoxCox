@@ -600,12 +600,15 @@ if isfield(EstimOpt,'OutputFile') && ~isempty(EstimOpt.OutputFile) % written onl
     end
     % the last lines of the output say where the results are
     if exist('printOutputLinks','file') == 2 % Tools
-        [~,Results.OutputLog] = printOutputLinks(Results.OutputFile);
+        [Results.OutputFile,Results.OutputLog] = printOutputLinks(Results.OutputFile); % the path as it is printed
     else
         if isequal(get(0,'Diary'),'on')
             Results.OutputLog = get(0,'DiaryFile');
             if isempty(regexp(Results.OutputLog,'^([A-Za-z]:[\\/]|[\\/])','once'))
                 Results.OutputLog = fullfile(pwd,Results.OutputLog);
+                if exist(Results.OutputLog,'file') ~= 2 % the diary was started in another folder: its place is not known
+                    Results.OutputLog = '';
+                end
             end
         end
         if ~isempty(Results.OutputFile)

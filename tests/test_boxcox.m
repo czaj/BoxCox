@@ -128,6 +128,11 @@ assert(strcmp(C{1,1},'Box-Cox-exponential regression model') && abs(C{5,2} - R.D
 k = find(strcmp(C(:,1),'LL at convergence'));
 assert(isscalar(k) && abs(C{k,2} - R.LL) < 1e-6,'7: statistics in the results file');
 assert(~isfield(estimate(IN,rmfield(E,'OutputFile')),'OutputFile'),'7: no file and no field unless asked for');
+[~,tname] = fileparts(fileparts(f));
+E2 = E; E2.OutputFile = fullfile(fileparts(f),'..',tname,'tmp_test_boxcox_output.xlsx');   % the same file, named with ".."
+[txt,R] = evalc('BOXCOX(IN,E2)');
+lines = strsplit(txt,newline);
+assert(isfile(R.OutputFile) && any(startsWith(lines,'Results saved to: ') & contains(lines,R.OutputFile)),'7: the line and Results.OutputFile give the same path');
 % BOXCOX_loop: the file is written once and holds the run that is returned
 deleteIfThere(f);
 rng(3,'twister');
@@ -138,6 +143,16 @@ assert(R.LL == max(LLs),'7: BOXCOX_loop returns the run with the highest log-lik
 assert(abs(C{k,2} - R.LL) <= 4*eps(R.LL) && max(abs(cell2mat(C(5:7,2)) - R.DetailsA(:,1))) <= 4*eps(max(abs(R.DetailsA(:,1)))), ...
     '7: BOXCOX_loop: the results file holds the returned run');
 assert(numel(strfind(txt,'Results saved to: ')) == 1 && strcmp(R.OutputFile,f),'7: BOXCOX_loop names the results file once');
+% a diary that was started in another folder is not reported at a place where it is not
+if isequal(get(0,'Diary'),'off')
+    here = pwd; d0 = get(0,'DiaryFile'); tdir = fileparts(mfilename('fullpath'));
+    cleanup2 = onCleanup(@() restoreSession(here,d0,fullfile(tdir,'tmp_test_boxcox_diary.txt')));
+    cd(tdir);
+    diary('tmp_test_boxcox_diary.txt');           % relative name: the file is in the folder of this test
+    cd(fileparts(tdir));
+    [~,R] = evalc('BOXCOX(IN,E)');
+    assert(isempty(R.OutputLog) || isfile(R.OutputLog),'7: Results.OutputLog names a file that exists, or is empty');
+end
 end
 
 %% ------------------------------------------------------------------ helpers
@@ -147,6 +162,13 @@ end
 
 function deleteIfThere(f)
 if isfile(f), delete(f); end
+end
+
+function restoreSession(folder,diaryName,tmpDiary)
+diary off
+set(0,'DiaryFile',diaryName);
+cd(folder);
+deleteIfThere(tmpDiary);
 end
 
 function [msg,id] = failure(IN,E) %#ok<INUSD>
