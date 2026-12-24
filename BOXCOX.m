@@ -19,7 +19,7 @@ function Results = BOXCOX(INPUT, varargin) % INPUT,EstimOpt
 %     OutputFile    name of a results file (none is written without it)
 %
 %   Results    estimates (bhat), standard errors (std), log-likelihood (LL), the printed
-%              table (R_out) and more
+%              table (R_out) and more; gain - above 0.001 if the maximum was not reached
 %
 % The model, all options, all fields of Results and an example are in README.md. Needs the
 % Tools library (https://github.com/czaj/Tools). See also BOXCOX_loop.
@@ -413,6 +413,22 @@ else
     [Results.bhat,LL,Results.exitf,Results.output,Results.g] = fminunc(LLfun,b0,OptimOpt);
 end      
 
+% In badly conditioned models fminunc gets stuck before the maximum, with the same exit flag (5) as at the maximum.
+% The gain in the log-likelihood that one more step promises tells the two apart. The search then goes on with BHHH steps.
+[b_tmp,LL_tmp,g_tmp,Results.gain,n_step] = BHHH_steps(INPUT,EstimOpt,Results.bhat,Results.exitf ~= 0); % exitf = 0: limit of iterations
+if n_step > 0
+    cprintf(rgb('DarkOrange'), 'fminunc stopped before the maximum of the likelihood. The search went on: %d BHHH steps, log-likelihood %+.4f\n', n_step, LL - LL_tmp)
+    Results.bhat = b_tmp;
+    LL = LL_tmp;
+    Results.g = g_tmp;
+    if EstimOpt.HessEstFix == 0 % the Hessian belongs to the point where fminunc stopped
+        [Results.bhat,LL,Results.exitf,Results.output,Results.g,Results.hess] = fminunc(LLfun,b_tmp,OptimOpt);
+    end
+end
+if Results.gain > 1e-3
+    cprintf(rgb('DarkOrange'), 'WARNING: The maximum of the likelihood was not reached: one more step promises a gain of %.4f in the log-likelihood\n', Results.gain)
+end
+
 % save est_out
 
 
@@ -642,4 +658,81 @@ if isfield(EstimOpt,'OutputFile') && ~isempty(EstimOpt.OutputFile) % written onl
             fprintf('Screen output saved to: %s\n',Results.OutputLog);
         end
     end
+end
+
+
+function [b,f,g,gain,n] = BHHH_steps(INPUT,EstimOpt,b,go)
+% BHHH steps from b to the maximum of the likelihood (at most 1000, central differences), made if the first one promises
+% a gain in the log-likelihood, g'*inv(h)*g/2, of more than 0.001 and go is true.
+% f, g, gain - negative log-likelihood, its gradient and the promised gain at the b returned; n - number of steps
+OO = struct('GradObj','on','Hessian','user-supplied','FinDiffType','central');
+LLfun = @(B) LL_boxcox_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,struct('GradObj','off'),B);
+
+% regressors with an exponential parameter theta of their own, and the constant (see move)
+TS = EstimOpt.TransStruct;
+act = EstimOpt.TransActive(EstimOpt.TransActive0 == 1) == 1; % the different transformation parameters: estimated or fixed
+par = zeros(size(TS)); % the parameter of each variable, 0 if it is not transformed
+par(~isnan(TS)) = EstimOpt.TransStructX;
+e = find(TS(2:EstimOpt.NVARA+1) < 0 & TS(2:EstimOpt.NVARA+1) ~= TS(1));
+e = e(act(par(1+e)));
+pos = EstimOpt.NVARA + cumsum(act);
+th = pos(par(1+e)); % position of theta in b
+c = find(isnan(TS(2:EstimOpt.NVARA+1))); % regressors that are not transformed
+w = zeros(numel(c),1);
+if ~isempty(e)
+    w = pinv(INPUT.Xa(:,c))*ones(size(INPUT.Xa,1),1); % INPUT.Xa(:,c)*w is the constant: one column of ones, or dummies
+    if max(abs(INPUT.Xa(:,c)*w - 1)) > 1e-8 % there is none
+        e = [];
+        th = [];
+    end
+end
+
+n = 0;
+while 1
+    [f,g,h] = LL_boxcox_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,OO,b);
+    s = sqrt(diag(h));
+    if any(s == 0) || ~all(isfinite([g; h(:)])) % a parameter without effect on the likelihood
+        gain = NaN;
+        break
+    end
+    step = -(pinv(h./(s*s'))*(g./s))./s; % scaled, so that the units of the variables do not matter
+    gain = -g'*step/2;
+    if ~go || n == 1000 || ~(gain > 1e-6) || (n == 0 && ~(gain > 1e-3))
+        break
+    end
+    a = 1;
+    b_n = move(b,step,e,th,c,w);
+    f_n = LLfun(b_n);
+    while isreal(f_n) && f_n < f && a < 1000 % a longer step, while the likelihood rises
+        b_2 = move(b,2*a*step,e,th,c,w);
+        f_2 = LLfun(b_2);
+        if ~(isreal(f_2) && f_2 < f_n)
+            break
+        end
+        a = 2*a;
+        b_n = b_2;
+        f_n = f_2;
+    end
+    while ~(isreal(f_n) && f_n < f) && a > 1e-6 % a shorter step, until the likelihood rises
+        a = a/2;
+        b_n = move(b,a*step,e,th,c,w);
+        f_n = LLfun(b_n);
+    end
+    if ~(isreal(f_n) && f_n < f)
+        break
+    end
+    b = b_n;
+    n = n + 1;
+end
+
+
+function b_n = move(b,step,e,th,c,w)
+% The point that a step leads to. At theta = 0 the column exp(theta*x) equals the constant, and the coefficients of the two
+% grow without limit on both sides of it, so that a search cannot pass from one sign of theta to the other. The step is
+% therefore made in the coefficients of (exp(theta*x)-1)/theta, b(e).*theta, and of the constant, b(c) + w*sum(b(e)), in
+% which the likelihood is smooth at theta = 0.
+b_n = b + step;
+if ~isempty(e)
+    b_n(e) = (b(e).*b(th) + step(e).*b(th) + b(e).*step(th))./b_n(th);
+    b_n(c) = b_n(c) + w*(sum(b(e)) + sum(step(e)) - sum(b_n(e)));
 end

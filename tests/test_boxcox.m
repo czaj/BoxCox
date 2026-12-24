@@ -4,7 +4,8 @@ function test_boxcox
 % The package is compared with an independent computation of the likelihood (refNLL below,
 % written from the model definition with normpdf) and with finite differences of it:
 % log-likelihood, gradient returned with GradObj = 'on', BHHH and observed-Hessian standard
-% errors, recovery of the true parameters, the limit lambda = 0, and the error messages.
+% errors, recovery of the true parameters, the limit lambda = 0, the maximum in models where
+% fminunc stops before it, the results file, and the error messages.
 
 rng(20261224,'twister');
 n = 1500;
@@ -33,6 +34,7 @@ assert(abs(R1.stats(2) - R1.LL) < 1e-12 && R1.stats(5) == n && R1.stats(6) == 6,
 E = quiet; E.TransStruct = TS; E.MaxIter = 2; E.NamesY = 'price'; E.NamesA = ["const";"x2";"x3"];
 Rn = estimate(IN,E);                              % names as a character vector and as a string array
 assert(isequal(Rn.R_out(4:7,1),{'price';'const';'x2';'x3'}),'1: names given as char or string');
+assert(R1.gain < 1e-3 && Rn.exitf == 0 && Rn.output.iterations <= 2 && Rn.gain > 1e-3,'1: Results.gain at the maximum and after two iterations');
 
 %% 2. one Box-Cox parameter shared by Y and both regressors
 T = X; T(:,2) = bc(X(:,2),0.5); T(:,3) = bc(X(:,3),0.5);
@@ -167,6 +169,24 @@ rng(1,'twister');
 [txt,R,LLs] = evalc('BOXCOX_loop(IN,E,6)');
 assert(any(isnan(LLs)) && isfinite(R.LL) && R.LL == max(LLs),'8: BOXCOX_loop with runs that stop with an error');
 assert(numel(strfind(txt,' stopped: ')) == sum(isnan(LLs)),'8: a warning for each run that stopped');
+
+%% 9. the maximum is reached also where fminunc stops before it (default starting values):
+%     an exponential parameter shared by Y and both regressors; a negative exponential parameter of a regressor
+T1 = X; T1(:,2:3) = exp(0.2*X(:,2:3));
+T2 = X; T2(:,2) = exp(-0.8*X(:,2));
+cases = {log(T1*[3;2;0.5] + 0.5*e)/0.2, [-1 NaN -1 -1],   [3;2;0.5; log(0.2); log(0.5)]
+         T2*[8;2;0.5] + 0.1*e,          [NaN NaN -1 NaN], [8;2;0.5; -0.8; log(0.1)]};
+for c = cases'
+    IN = struct('Y',c{1},'Xa',X); TS = c{2}; truth = c{3};
+    E = quiet; E.TransStruct = TS; E.HessEstFix = 3;
+    R = estimate(IN,E);
+    E.b0 = truth; E.FinDiffType = 'central';
+    R2 = estimate(IN,E);
+    nll = @(b) refNLL(IN.Y,IN.Xa,zeros(n,0),TS,b);
+    assert(abs(R.LL + sum(nll(R.bhat))) < 1e-8*abs(R.LL) && R.LL > R2.LL - 1e-3,'9: log-likelihood of the maximum');
+    assert(all(abs(R.bhat - R2.bhat) < 0.05*R2.std) && max(abs(R.std./R2.std - 1)) < 0.05,'9: estimates and standard errors');
+    assert(R.gain < 1e-3 && all(abs(R.bhat - truth) < 4*R.std),'9: Results.gain and parameter recovery');
+end
 end
 
 %% ------------------------------------------------------------------ helpers

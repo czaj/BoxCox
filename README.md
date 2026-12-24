@@ -129,6 +129,12 @@ Missing values are not handled: remove the rows with `NaN` first (otherwise `fmi
 
 No robust (sandwich) covariance is computed. `p-value` is the two-sided normal test of the reported coefficient against 0, and the stars mean `***` p<0.01, `**` p<0.05, `*` p<0.10. For `Theta` and `Sigma` the reported value and its standard error (delta method) refer to `exp(theta)`, `exp(alpha)` and `sigma`, so the test against 0 is not informative for them: no effect of an exponential transformation is `Theta = 1`. For `Lambda`, 0 is the logarithm and 1 the linear form.
 
+## Convergence
+
+`fminunc` works with a numerical gradient here, and in badly conditioned models it gets stuck before the maximum of the likelihood. Its exit flag does not show this: it is usually 5, as at the maximum. `BOXCOX` therefore computes the gain in the log-likelihood that one more step promises (`Results.gain`). Above 0.001 the search goes on with BHHH steps, and a line of the output says so; if the maximum is still not reached, a warning is printed and `Results.gain` stays above 0.001: estimate again from the point where the search ended (`EstimOpt.b0 = Results.bhat`, without the fixed parameters) or with `BOXCOX_loop`. No steps are added when `fminunc` ended at `MaxIter` or `MaxFunEvals`.
+
+This matters most for an exponential transformation of a regressor: the default search starts at `theta = 0`, where the transformed variable equals the constant, and when `theta` is negative `fminunc` alone ends at a small positive value instead. The other models are those in which Y and a regressor share an exponential parameter, and those with two Box–Cox variance variables, or with one that has values very close to 1 (model 5 of `demo.m`).
+
 ## Output
 
 The table is printed. A file is written only if `EstimOpt.OutputFile` is given; the last line of the output is then `Results saved to: <full path>` (and `Screen output saved to: <full path>` if a diary is on), printed through `printOutputLinks` of Tools when that function is on the path. The returned structure holds
@@ -142,7 +148,8 @@ The table is printed. A file is written only if `EstimOpt.OutputFile` is given; 
 | `DetailsA`, `DetailsTS`, `DetailsHet`, `DetailsSIG`, `R` | Coefficient, standard error and p-value as reported, by block and stacked. |
 | `R_out` | The printed table as a cell array, ready for `writecell(Results.R_out,'file.xlsx')`. |
 | `hess`, `ihess`, `jacobian` | Hessian (or BHHH matrix), its inverse, and the scores (`HessEstFix` 1 and 2). |
-| `exitf`, `output`, `g`, `b0_old` | Exit flag, output structure and gradient of `fminunc`; starting values used. |
+| `exitf`, `output`, `g`, `b0_old` | Exit flag and output structure of `fminunc`; gradient at the estimates; starting values used. |
+| `gain` | Gain in the log-likelihood that one more step promises: practically 0 at the maximum, above 0.001 when it was not reached (see Convergence). |
 | `EstimOpt`, `OptimOpt` | Options as used. |
 | `OutputFile`, `OutputLog` | Only with `EstimOpt.OutputFile`: full path of the file written (`''` if it could not be written; a warning is printed) and of the diary of the session (`''` if none is on, or if it was started under a relative name in another folder). |
 
