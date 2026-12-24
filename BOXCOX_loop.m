@@ -1,4 +1,13 @@
 function [Results, LL] = BOXCOX_loop(INPUT, EstimOpt, k)
+% BOXCOX_LOOP  Estimates the model of BOXCOX k times from different starting values.
+%
+%   [Results,LL] = BOXCOX_loop(INPUT,EstimOpt,k)
+%
+% The first run has the starting values of BOXCOX (EstimOpt.b0 if given). The others have
+% these values multiplied by random factors between 0.3 and 1.8, so that a starting value of
+% 0 (the default for exponential transformation parameters) is 0 in every run. Results is
+% the run with the highest log-likelihood, LL holds the k log-likelihoods. Call rng first to
+% make the factors repeatable. INPUT and EstimOpt are described in BOXCOX and README.md.
 
 if k < 1
     k = 1;

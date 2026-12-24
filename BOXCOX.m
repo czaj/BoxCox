@@ -1,4 +1,28 @@
-function Results = BOXCOX(INPUT, varargin) % INPUT,Results_old,EstimOpt
+function Results = BOXCOX(INPUT, varargin) % INPUT,EstimOpt
+% BOXCOX  Maximum likelihood regression with Box-Cox or exponential transformations of
+% the dependent variable and the regressors, optionally with a variance function.
+%
+%   Results = BOXCOX(INPUT,EstimOpt)
+%
+%   INPUT.Y    dependent variable (n-by-1)
+%   INPUT.Xa   regressors (n-by-K); the constant is a column of ones
+%   INPUT.Xh   optional: variables of the error variance (n-by-H)
+%
+%   EstimOpt   options, all of them optional, among others
+%     TransStruct   one entry for Y, for each column of Xa and for each column of Xh:
+%                   positive number - Box-Cox transformation, (v^lambda - 1)/lambda;
+%                   negative number - exponential transformation, exp(theta*v);
+%                   NaN or 0 - not transformed; equal numbers share one parameter
+%     HessEstFix    covariance matrix: 1 BHHH (default), 2 BHHH with more accurate scores,
+%                   3 inverse of the observed Hessian
+%     NamesY, NamesA, NamesH   names for the table
+%     OutputFile    name of a results file (none is written without it)
+%
+%   Results    estimates (bhat), standard errors (std), log-likelihood (LL), the printed
+%              table (R_out) and more
+%
+% The model, all options, all fields of Results and an example are in README.md. Needs the
+% Tools library (https://github.com/czaj/Tools). See also BOXCOX_loop.
 
 % save BOXCOX_tmp
 % return
@@ -23,7 +47,7 @@ if nargin == 1
 elseif nargin == 2
     EstimOpt = varargin{1};
 else
-    error('Not enough input arguments')
+    error('BOXCOX:inputs','BOXCOX takes one or two inputs: BOXCOX(INPUT,EstimOpt)')
 end
 
 disp(' ');

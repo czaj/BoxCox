@@ -111,6 +111,13 @@ msg = failure(IN,struct('TransStruct',[1 NaN]));
 assert(contains(msg,'Incorrect length of transformation parameter indicators'),'6: TransStruct of wrong length');
 [~,id] = failure(IN,struct('TransStruct',[1 NaN NaN NaN],'HessEstFix',4));
 assert(strcmp(id,'BOXCOX:HessEstFix'),'6: HessEstFix other than 0, 1, 2, 3');
+id = '';
+try
+    evalc('BOXCOX(IN,[],struct())');              % the order of the DCE models: INPUT,Results_old,EstimOpt
+catch problem
+    id = problem.identifier;
+end
+assert(strcmp(id,'BOXCOX:inputs'),'6: three inputs');
 
 %% 7. optional results file
 f = fullfile(fileparts(mfilename('fullpath')),'tmp_test_boxcox_output.xlsx');
