@@ -1,0 +1,38 @@
+# BoxCox: instructions for AI agents
+
+MATLAB code for maximum likelihood regression with Box–Cox or exponential transformations of the dependent variable and the regressors, optionally with a heteroskedastic error. Model, options and output fields: [README.md](README.md). Below, `<BoxCox>` is the folder that holds this file and `<Tools>` a clone of https://github.com/czaj/Tools.
+
+## Files
+
+- `BOXCOX.m`: `Results = BOXCOX(INPUT,EstimOpt)`, the only function a user calls. Checks the options, estimates with `fminunc`, computes the covariance matrix, prints the table.
+- `LL_boxcox.m`: negative log-likelihood of each observation for the full parameter vector (one position for Y, each regressor and each variance variable).
+- `LL_boxcox_MATlike.m`: objective for `fminunc`; maps the estimated parameters to the full vector and sums.
+- `BOXCOX_loop.m`: repeated estimation from random starting values.
+- `demo.m`: six models on simulated data. `tests/`: `run_all_tests.m`, `test_boxcox.m`.
+
+## Running
+
+- Needs the Optimization Toolbox, the Statistics and Machine Learning Toolbox and Tools on the path. Nothing asks for input or opens a window, so everything runs under `matlab -batch`:
+
+      matlab -batch "addpath('<BoxCox>'); addpath(genpath('<Tools>')); my_script"
+
+- Demo (a few seconds): replace `my_script` by `demo`.
+- Tests (about 15 s, exit code 1 if a check fails): `matlab -batch "run('<BoxCox>/tests/run_all_tests.m')"`. Run them after every change to an `.m` file and add a check for every defect you fix.
+- `EstimOpt.Diagnostics = 'off'` shortens the log. To keep the printed output away from the screen use `[txt,Results] = evalc('BOXCOX(INPUT,EstimOpt)')`.
+- For a fixed data set the result is deterministic; `BOXCOX_loop` draws its starting values from the global random stream (`rng`).
+
+## Conventions of the owner
+
+- Standard errors from the inverse of the observed Hessian: set `EstimOpt.HessEstFix = 3`. The default (1) is BHHH; do not use 0 for inference (see README, Standard errors). No robust (sandwich) covariance unless the user asks for it.
+- Report estimates with standard errors and significance stars, `***` p<0.01, `**` p<0.05, `*` p<0.10, with the legend, and keep non-significant estimates.
+- The stars printed for `Theta`, `Sigma` and `Lambda` test the reported value against 0. Say what is tested, or compute the relevant test (`Lambda` = 1 linear, `Lambda` = 0 logarithm, `Theta` = 1 no effect) from `Results.bhat` and `Results.ihess`.
+
+## Where the results are
+
+`BOXCOX` writes no file and prints no `Results saved to:` line; the results are the printed table and the returned structure (`Results.R_out` is the table as a cell array). After you estimate a model for the user, save the table, for example `writecell(Results.R_out,fullfile(pwd,'boxcox_results.xlsx'))`, and always tell the user where it is: give a link with the full path of that file. Quote estimates from that file or from the returned structure, with standard errors and significance stars (*** p<0.01, ** p<0.05, * p<0.10).
+
+## Changing the code
+
+- Keep changes minimal and in the style of the file; do not reformat or rename. The files use Windows line endings in a working tree with `core.autocrlf=true`; check `git diff --stat` before committing.
+- A transformation parameter shared by several variables occupies several positions of the full parameter vector. Derivatives with respect to it must be summed over all of them (`EstimOpt.TransActiveAll`, `EstimOpt.TransStructX`).
+- Do not change defaults, option names or the layout of `Results` without the owner's decision: existing scripts depend on them.

@@ -2,7 +2,148 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25133492.svg)](https://doi.org/10.5281/zenodo.25133492)
 
-Box–Cox regression in MATLAB.
+Box–Cox regression in MATLAB: maximum likelihood estimation of a regression in which the dependent variable and any of the regressors can be transformed with a Box–Cox or an exponential transformation whose parameters are estimated together with the coefficients, optionally with an error variance that depends on covariates.
+
+## Model
+
+For observation *i*
+
+    t_Y(y_i) = sum_k beta_k * t_k(x_ik) + e_i,     e_i ~ N(0, s_i^2),     s_i = sigma * prod_m h_m(z_im)
+
+Each variable has its own entry in `EstimOpt.TransStruct`:
+
+| entry | transformation | estimated parameter | shown in the table as |
+|---|---|---|---|
+| positive number | Box–Cox: `(v^lambda - 1)/lambda`, `log(v)` at `lambda = 0`; `v` must be positive | `lambda` | `Lambda`: `lambda` |
+| negative number, regressor | exponential: `exp(theta*x)` | `theta` | `Theta`: `exp(theta)`, so that the transformed variable is `Theta^x` |
+| negative number, dependent variable | exponential: `exp(alpha*y)`, `alpha > 0` | `log(alpha)` | `Theta0`: `exp(alpha)` |
+| `NaN` or 0 | none | | `NaN` |
+
+Variables with the same number share one parameter (for example `[1 NaN 1 1]`: one `lambda` for Y and two regressors). A regressor that shares the negative number of the dependent variable is transformed with the same `alpha`.
+
+The standard deviation of the error is multiplied by `abs((z^lambda - 1)/lambda)` for a Box–Cox entry and by `exp(theta*z)` for an exponential entry of each column `z` of `INPUT.Xh`. A Box–Cox variance variable must be greater than 1; if its minimum is not, the variable is shifted so that the minimum is 1.01 and a warning is printed.
+
+The likelihood is that of `y`: it contains the Jacobian of the transformation of the dependent variable, `(lambda - 1)*log(y)` or `log(alpha) + alpha*y`.
+
+## Requirements
+
+- MATLAB with the Optimization Toolbox (`fminunc`) and the Statistics and Machine Learning Toolbox (`regress`, `normcdf`; `unifrnd` and `normrnd` in `BOXCOX_loop` and the demo). Tested with R2026b.
+- The [Tools](https://github.com/czaj/Tools) library: `cprintf`, `rgb`, `numdiff`, `outputf`, `pv`, `star_sig`, `star_sig_cell`, and `jacobianest`, `hessian` from its `DERIVESTsuite` folder.
+
+## Installation
+
+    git clone https://github.com/czaj/BoxCox.git
+    git clone https://github.com/czaj/Tools.git
+
+and in MATLAB
+
+```matlab
+addpath('<path>/BoxCox');
+addpath(genpath('<path>/Tools'));
+```
+
+## Example
+
+```matlab
+rng(1);
+n = 2000;
+x = 1 + 2*rand(n,1);
+INPUT.Xa = [ones(n,1), x];                                   % regressors; the constant is a column of ones
+INPUT.Y = (1 + 0.5*(2 + 1*x + 0.5*randn(n,1))).^(1/0.5);     % (Y^0.5 - 1)/0.5 = 2 + x + e, sd(e) = 0.5
+
+EstimOpt.TransStruct = [1 NaN NaN];    % Box-Cox for Y; constant and x not transformed
+EstimOpt.NamesY = {'y'};
+EstimOpt.NamesA = {'const';'x'};
+EstimOpt.HessEstFix = 3;               % standard errors from the inverse of the observed Hessian
+EstimOpt.Diagnostics = 'off';          % no fminunc diagnostics block
+Results = BOXCOX(INPUT,EstimOpt);
+writecell(Results.R_out,'boxcox_results.xlsx');              % optional: keep the table
+```
+
+prints the iterations of the optimiser and (R2026b)
+
+```
+                           Box-Cox-exponential regression model
+
+Linear coefficients                           Transformation coefficients
+var       coef.      st.err.   p-value        param.  active     coef.      st.err.   p-value
+y                                             Lambda0      1    0.5021***    0.0611    0.0000
+const    1.9593***    0.0650    0.0000        NaN          0       NaN          NaN       NaN
+x        1.0228***    0.1376    0.0000        NaN          0       NaN          NaN       NaN
+
+Standard deviation of the error parameter
+var       coef.      st.err.   p-value
+Sigma    0.5025***    0.0675    0.0000
+
+LL at convergence: -3636.5523
+```
+
+`demo.m` estimates six further models (both transformations, two parameters, with and without heteroskedasticity) on simulated data: `matlab -batch "addpath('<path>/BoxCox'); addpath(genpath('<path>/Tools')); demo"`, a few seconds.
+
+## Input
+
+`Results = BOXCOX(INPUT,EstimOpt)`
+
+- `INPUT.Y`: n-by-1 dependent variable.
+- `INPUT.Xa`: n-by-NVARA regressors. A constant is not added: include a column of ones.
+- `INPUT.Xh` (optional): n-by-NVARH variables of the error variance.
+
+`[Results,LL] = BOXCOX_loop(INPUT,EstimOpt,k)` estimates the model `k` times, the first time from the usual starting values and then from these values multiplied by random factors between 0.3 and 1.8 (set `rng` first to make this repeatable), and returns the run with the highest log-likelihood and the `k` log-likelihoods.
+
+## Options (fields of `EstimOpt`, all optional)
+
+| field | default | meaning |
+|---|---|---|
+| `TransStruct` | no transformation of Y and Xa; exponential for every column of Xh | Row vector with one entry for Y, one for each column of Xa and one for each column of Xh (see Model). If the entries for Xh are left out, an exponential variance function with a separate parameter for each column is assumed. Every column of Xh must have an entry different from `NaN`. |
+| `TransActive` | all parameters estimated | Vector of the same length; a 0 in the first position of a parameter fixes it at the value in `NotActive`. |
+| `NotActive` | | Values of the fixed parameters, in the order of `TransStruct` (`lambda`, `theta`, or `log(alpha)` for the exponential transformation of Y). `TransStruct = [1 NaN NaN]`, `TransActive = [0 0 0]`, `NotActive = 0` is the log-linear model. |
+| `b0` | OLS of Y on Xa; 1 for Box–Cox and 0 for exponential parameters; log of the OLS residual standard deviation | Starting values: `[beta; estimated transformation parameters in the order of TransStruct; log(sigma)]`. A vector of the wrong length is ignored with a warning. |
+| `HessEstFix` | 1 | Covariance matrix of the estimates, see Standard errors. |
+| `Algorithm` | `'quasi-newton'` | `'trust-region'` needs `GradObj = 'on'`. |
+| `GradObj` | `'off'` | `'off'`: `fminunc` differentiates numerically; `'on'`: the gradient is computed by `numdiff` (also numerical; the package has no analytical gradient). |
+| `Hessian` | `'off'`; `'user-supplied'` with `'trust-region'` | `'user-supplied'` gives `fminunc` the BHHH approximation. |
+| `FinDiffType` | `'forward'` | `'central'` for central differences (in `fminunc`, in the gradient and in the scores of `HessEstFix = 1`). |
+| `MaxIter`, `MaxFunEvals` | 1e6, 1e8 | Limits of `fminunc`. |
+| `TolFun`, `TolX` | `EPS` | Tolerances of `fminunc`. |
+| `EPS` | 1e-12 | Default tolerance; also the value below which `abs(lambda)` is treated as 0 (logarithm). |
+| `FunValCheck`, `Diagnostics` | `'on'`, `'on'` | Passed to `fminunc`; `Diagnostics = 'off'` shortens the output. |
+| `NamesY`, `NamesA`, `NamesH` | `'Y'`, `'1'`, `'2'`, ... | Names for the table (cell arrays of character vectors). |
+| `spacing`, `precision` | 4, 4 | Layout of the printed table. |
+
+## Standard errors
+
+| `HessEstFix` | covariance matrix |
+|---|---|
+| 1 (default) | BHHH: inverse of the outer product of the numerical scores (`numdiff`). |
+| 2 | BHHH with scores from `jacobianest` (slower, more accurate derivatives). |
+| 3 | Inverse of the numerical Hessian of the log-likelihood at the estimates (the observed Hessian, `hessian` of DERIVESTsuite). |
+| 0 | Inverse of the Hessian returned by `fminunc`. With a numerical gradient this matrix is imprecise: in test models its standard errors differed from those of option 3 by up to several hundred percent. Not recommended. |
+
+No robust (sandwich) covariance is computed. `p-value` is the two-sided normal test of the reported coefficient against 0, and the stars mean `***` p<0.01, `**` p<0.05, `*` p<0.10. For `Theta` and `Sigma` the reported value and its standard error (delta method) refer to `exp(theta)`, `exp(alpha)` and `sigma`, so the test against 0 is not informative for them: no effect of an exponential transformation is `Theta = 1`. For `Lambda`, 0 is the logarithm and 1 the linear form.
+
+## Output
+
+The table is printed and nothing is written to disk. The returned structure holds
+
+| field | content |
+|---|---|
+| `bhat`, `std` | `[beta; one value for each transformation parameter, fixed ones included; log(sigma)]` and the standard errors (`NaN` for a fixed parameter). |
+| `bhat_full`, `std_full` | The same with one entry for Y, each column of Xa and each column of Xh (`NaN` where no transformation). |
+| `LL`, `LL0` | Log-likelihood of the model and of the linear model of Y with a constant only. |
+| `stats` | `[LL0; LL; 1 - LL/LL0; AICc/n; n; number of estimated parameters]`. |
+| `DetailsA`, `DetailsTS`, `DetailsHet`, `DetailsSIG`, `R` | Coefficient, standard error and p-value as reported, by block and stacked. |
+| `R_out` | The printed table as a cell array, ready for `writecell(Results.R_out,'file.xlsx')`. |
+| `hess`, `ihess`, `jacobian` | Hessian (or BHHH matrix), its inverse, and the scores (`HessEstFix` 1 and 2). |
+| `exitf`, `output`, `g`, `b0_old` | Exit flag, output structure and gradient of `fminunc`; starting values used. |
+| `EstimOpt`, `OptimOpt` | Options as used. |
+
+`BOXCOX` sets the display format of the session to `shortG` and `compact`.
+
+## Tests
+
+    matlab -batch "run('<path>/BoxCox/tests/run_all_tests.m')"
+
+runs `tests/test_boxcox.m` (about 15 s) and ends with an error if a check fails. The test compares the log-likelihood, the gradient and both kinds of standard errors with an independent computation on simulated data, and checks that the true parameters are recovered. It needs Tools on the path or in a folder `Tools` next to `BoxCox`.
 
 ## How to cite
 
