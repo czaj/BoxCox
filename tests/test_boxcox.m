@@ -120,9 +120,10 @@ end
 assert(strcmp(id,'BOXCOX:inputs'),'6: three inputs');
 
 %% 7. optional results file
-f = fullfile(fileparts(mfilename('fullpath')),'tmp_test_boxcox_output.xlsx');
-deleteIfThere(f);
-cleanup = onCleanup(@() deleteIfThere(f));
+tdir = tempname; mkdir(tdir);                      % the files of this test, removed at the end
+here = pwd; dState = get(0,'Diary'); dName = get(0,'DiaryFile');
+cleanup = onCleanup(@() endSession(here,dState,dName,tdir));
+f = fullfile(tdir,'tmp_test_boxcox_output.xlsx');
 IN = struct('Y',exp(0.2*(X*beta + e)),'Xa',X);
 E = quiet; E.TransStruct = [1 NaN NaN NaN]; E.HessEstFix = 3; E.OutputFile = f;
 [txt,R] = evalc('BOXCOX(IN,E)');
@@ -135,13 +136,13 @@ assert(strcmp(C{1,1},'Box-Cox-exponential regression model') && abs(C{5,2} - R.D
 k = find(strcmp(C(:,1),'LL at convergence'));
 assert(isscalar(k) && abs(C{k,2} - R.LL) < 1e-6,'7: statistics in the results file');
 assert(~isfield(estimate(IN,rmfield(E,'OutputFile')),'OutputFile'),'7: no file and no field unless asked for');
-[~,tname] = fileparts(fileparts(f));
-E2 = E; E2.OutputFile = fullfile(fileparts(f),'..',tname,'tmp_test_boxcox_output.xlsx');   % the same file, named with ".."
+[~,tname] = fileparts(tdir);
+E2 = E; E2.OutputFile = fullfile(tdir,'..',tname,'tmp_test_boxcox_output.xlsx');   % the same file, named with ".."
 [txt,R] = evalc('BOXCOX(IN,E2)');
 lines = strsplit(txt,newline);
 assert(isfile(R.OutputFile) && any(startsWith(lines,'Results saved to: ') & contains(lines,R.OutputFile)),'7: the line and Results.OutputFile give the same path');
 % BOXCOX_loop: the file is written once and holds the run that is returned
-deleteIfThere(f);
+delete(f);
 rng(3,'twister');
 [txt,R,LLs] = evalc('BOXCOX_loop(IN,E,3)');
 C = readcell(f);
@@ -152,10 +153,8 @@ assert(abs(C{k,2} - R.LL) <= 4*eps(R.LL) && max(abs(cell2mat(C(5:7,2)) - R.Detai
 assert(numel(strfind(txt,'Results saved to: ')) == 1 && strcmp(R.OutputFile,f),'7: BOXCOX_loop names the results file once');
 % a diary that was started in another folder is not reported at a place where it is not
 if isequal(get(0,'Diary'),'off')
-    here = pwd; d0 = get(0,'DiaryFile'); tdir = fileparts(mfilename('fullpath'));
-    cleanup2 = onCleanup(@() restoreSession(here,d0,fullfile(tdir,'tmp_test_boxcox_diary.txt')));
     cd(tdir);
-    diary('tmp_test_boxcox_diary.txt');           % relative name: the file is in the folder of this test
+    diary('tmp_test_boxcox_diary.txt');           % relative name: the file is in tdir
     cd(fileparts(tdir));
     [~,R] = evalc('BOXCOX(IN,E)');
     assert(isempty(R.OutputLog) || isfile(R.OutputLog),'7: Results.OutputLog names a file that exists, or is empty');
@@ -167,15 +166,13 @@ function R = estimate(IN,E) %#ok<INUSD>
 [~,R] = evalc('BOXCOX(IN,E)');                     % keeps the estimation output off the screen
 end
 
-function deleteIfThere(f)
-if isfile(f), delete(f); end
+function endSession(folder,diaryState,diaryName,tdir)
+if strcmp(diaryState,'off')                        % the test may have started a diary of its own
+    diary off
+    set(0,'DiaryFile',diaryName);
 end
-
-function restoreSession(folder,diaryName,tmpDiary)
-diary off
-set(0,'DiaryFile',diaryName);
 cd(folder);
-deleteIfThere(tmpDiary);
+[~,~] = rmdir(tdir,'s');
 end
 
 function [msg,id] = failure(IN,E) %#ok<INUSD>
