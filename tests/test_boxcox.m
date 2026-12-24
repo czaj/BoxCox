@@ -1,0 +1,189 @@
+function test_boxcox
+% TEST_BOXCOX  Self-contained checks of BOXCOX on synthetic data (fixed seed, about 15 s).
+%
+% The package is compared with an independent computation of the likelihood (refNLL below,
+% written from the model definition with normpdf) and with finite differences of it:
+% log-likelihood, gradient returned with GradObj = 'on', BHHH and observed-Hessian standard
+% errors, recovery of the true parameters, the limit lambda = 0, and the error messages.
+
+rng(20261224,'twister');
+n = 1500;
+X = [ones(n,1), 1 + 2*rand(n,1), 1 + 3*rand(n,1)];
+Z = 1.5 + 1.5*rand(n,1);
+e = randn(n,1);
+beta = [4; 1; 0.5];
+bc = @(x,l) (x.^l - 1)/l;
+quiet = struct('Diagnostics','off');
+
+%% 1. Box-Cox on Y and on one regressor, two parameters
+T = X; T(:,2) = bc(X(:,2),-0.5);
+IN = struct('Y',(1 + 0.4*(T*beta + e)).^(1/0.4),'Xa',X);
+TS = [1 NaN 2 NaN]; truth = [beta; 0.4; -0.5; 0];
+E = quiet; E.TransStruct = TS;
+R1 = estimate(IN,E);                                   % default: HessEstFix = 1 (BHHH)
+E.HessEstFix = 3; R3 = estimate(IN,E);                 % inverse of the observed Hessian
+nll = @(b) refNLL(IN.Y,IN.Xa,zeros(n,0),TS,b);
+assert(abs(R1.LL + sum(nll(R1.bhat))) < 1e-8*abs(R1.LL),'1: log-likelihood differs from the direct computation');
+[seB,seH] = refSE(nll,R1.bhat);
+assert(max(abs(R1.std./seB - 1)) < 1e-4,'1: BHHH standard errors');
+assert(max(abs(R3.std./seH - 1)) < 1e-3,'1: observed-Hessian standard errors');
+assert(all(abs(R3.bhat - truth) < 4*R3.std),'1: true parameters not recovered within 4 standard errors');
+assert(isequal(size(R1.R_out),[10 11]) && strcmp(R1.R_out{4,6},'Lambda0') && strcmp(R1.R_out{6,6},'Lambda1'),'1: layout of Results.R_out');
+assert(abs(R1.stats(2) - R1.LL) < 1e-12 && R1.stats(5) == n && R1.stats(6) == 6,'1: Results.stats');
+
+%% 2. one Box-Cox parameter shared by Y and both regressors
+T = X; T(:,2) = bc(X(:,2),0.5); T(:,3) = bc(X(:,3),0.5);
+IN = struct('Y',(1 + 0.5*(T*beta + 0.5*e)).^(1/0.5),'Xa',X);
+TS = [1 NaN 1 1]; truth = [beta; 0.5; log(0.5)];
+E = quiet; E.TransStruct = TS;
+R1 = estimate(IN,E);
+E.HessEstFix = 3; R3 = estimate(IN,E);
+E.HessEstFix = 2; R2 = estimate(IN,E);
+nll = @(b) refNLL(IN.Y,IN.Xa,zeros(n,0),TS,b);
+assert(abs(R1.LL + sum(nll(R1.bhat))) < 1e-8*abs(R1.LL),'2: log-likelihood');
+[seB,seH] = refSE(nll,R1.bhat);
+assert(max(abs(R1.std./seB - 1)) < 1e-4,'2: BHHH standard errors with a shared parameter (HessEstFix = 1)');
+assert(max(abs(R2.std./seB - 1)) < 1e-4,'2: BHHH standard errors with a shared parameter (HessEstFix = 2)');
+assert(max(abs(R3.std./seH - 1)) < 1e-3,'2: observed-Hessian standard errors with a shared parameter');
+assert(all(abs(R3.bhat - truth) < 4*R3.std),'2: parameter recovery');
+b = R1.bhat.*(1 + 0.05*sin(1:numel(R1.bhat))');   % gradient away from the optimum
+for fd = {'forward','central'}
+    [f,g] = LL_boxcox_MATlike(IN.Y,IN.Xa,zeros(n,0),R1.EstimOpt,struct('GradObj','on','Hessian','off','FinDiffType',fd{1}),b);
+    gr = refGrad(nll,b);
+    assert(abs(f - sum(nll(b))) < 1e-8*abs(f),'2: function value');
+    assert(max(abs(g - gr)./max(1,abs(gr))) < 1e-5,['2: gradient with a shared parameter, ' fd{1} ' differences']);
+end
+
+%% 3. exponential transformation with one parameter for Y and both regressors
+T = X; T(:,2) = exp(0.3*X(:,2)); T(:,3) = exp(0.3*X(:,3));
+IN = struct('Y',log(T*[3;2;0.5] + 0.5*e)/0.3,'Xa',X);
+TS = [-1 NaN -1 -1]; truth = [3;2;0.5; log(0.3); log(0.5)];
+E = quiet; E.TransStruct = TS; E.b0 = truth; E.HessEstFix = 3;
+R3 = estimate(IN,E);
+nll = @(b) refNLL(IN.Y,IN.Xa,zeros(n,0),TS,b);
+assert(abs(R3.LL + sum(nll(R3.bhat))) < 1e-8*abs(R3.LL),'3: log-likelihood');
+[~,seH] = refSE(nll,R3.bhat);
+assert(max(abs(R3.std./seH - 1)) < 5e-3,'3: observed-Hessian standard errors');
+assert(all(abs(R3.bhat - truth) < 4*R3.std),'3: parameter recovery');
+assert(max(abs(R3.DetailsTS([1 3 4],1) - exp(exp(R3.bhat(4))))) < 1e-12,'3: reported Theta is the base exp(alpha)');
+
+%% 4. linear model with the default (exponential) variance function, default starting values
+IN = struct('Y',X*beta + 0.5*exp(0.4*Z).*e,'Xa',X,'Xh',Z);
+R1 = estimate(IN,quiet);                               % no TransStruct: no transformation, exp. variance function
+TS = [NaN NaN NaN NaN -1]; truth = [beta; 0.4; log(0.5)];
+assert(isequaln(R1.EstimOpt.TransStruct,TS),'4: default TransStruct');
+assert(R1.b0_old(end-1) == 0,'4: exponential variance parameters start at 0');
+nll = @(b) refNLL(IN.Y,IN.Xa,IN.Xh,TS,b);
+assert(abs(R1.LL + sum(nll(R1.bhat))) < 1e-8*abs(R1.LL),'4: log-likelihood');
+seB = refSE(nll,R1.bhat);
+assert(max(abs(R1.std./seB - 1)) < 1e-4,'4: BHHH standard errors');
+assert(all(abs(R1.bhat - truth) < 4*R1.std),'4: parameter recovery');
+
+%% 5. lambda of Y fixed at 0 (TransActive / NotActive) is the log-linear model
+IN = struct('Y',exp(0.2*(X*beta + e)),'Xa',X);
+E = quiet; E.TransStruct = [1 NaN NaN NaN]; E.TransActive = [0 0 0 0]; E.NotActive = 0;
+R1 = estimate(IN,E);
+[bols,~,~,~,st] = regress(log(IN.Y),X);
+assert(max(abs(R1.bhat(1:3) - bols)) < 1e-4,'5: coefficients equal OLS of log(Y)');
+assert(R1.bhat(4) == 0 && isnan(R1.std(4)),'5: fixed parameter reported with its value and no standard error');
+s2 = st(4)*(n-3)/n;                               % ML variance
+assert(abs(R1.LL - (-n/2*(log(2*pi*s2) + 1) - sum(log(IN.Y)))) < 1e-4,'5: log-likelihood of the log-linear model');
+
+%% 6. error messages
+IN = struct('Y',X*beta + e,'Xa',X); IN.Y(3) = -1;
+msg = failure(IN,struct('TransStruct',[1 NaN NaN NaN]));
+assert(contains(msg,'strictly greater than zero'),'6: non-positive Y with a Box-Cox transformation');
+IN.Y = abs(IN.Y) + 1;
+[~,id] = failure(IN,struct('TransStruct',[1 NaN NaN NaN],'TransActive',[0 0 0 0]));
+assert(strcmp(id,'BOXCOX:NotActive'),'6: TransActive without NotActive');
+msg = failure(IN,struct('TransStruct',[1 NaN]));
+assert(contains(msg,'Incorrect length of transformation parameter indicators'),'6: TransStruct of wrong length');
+end
+
+%% ------------------------------------------------------------------ helpers
+function R = estimate(IN,E) %#ok<INUSD>
+[~,R] = evalc('BOXCOX(IN,E)');                     % keeps the estimation output off the screen
+end
+
+function [msg,id] = failure(IN,E) %#ok<INUSD>
+msg = ''; id = '';
+try
+    evalc('BOXCOX(IN,E)');
+catch problem
+    msg = problem.message; id = problem.identifier;
+end
+end
+
+function nll = refNLL(Y,Xa,Xh,TS,b)
+% Per-observation negative log-likelihood, computed directly from the model:
+%   t(Y) = sum_k beta_k t_k(X_k) + e,  e ~ N(0, s_i^2),  s_i = sigma * prod_m h_m(Xh_m)
+% b = [beta; one transformation parameter per distinct number in TS, in order of first
+%      appearance; log(sigma)].
+TS = TS(:)'; K = size(Xa,2); H = size(Xh,2);
+u = unique(TS(~isnan(TS)),'stable');
+beta = b(1:K); p = b(K+1:K+numel(u)); ls = b(end);
+par = NaN(1,numel(TS));
+for j = 1:numel(TS)
+    if ~isnan(TS(j)), par(j) = p(u == TS(j)); end
+end
+logJ = zeros(size(Y));                             % log of the Jacobian dt(Y)/dY
+if isnan(TS(1))
+    tY = Y;
+elseif TS(1) > 0
+    l = par(1);
+    if l == 0, tY = log(Y); else, tY = (Y.^l - 1)/l; end
+    logJ = (l - 1)*log(Y);
+else
+    a = exp(par(1)); tY = exp(a*Y); logJ = log(a) + a*Y;
+end
+tX = Xa;
+for k = 1:K
+    t = TS(1+k); q = par(1+k);
+    if isnan(t), continue, end
+    if t > 0
+        if q == 0, tX(:,k) = log(Xa(:,k)); else, tX(:,k) = (Xa(:,k).^q - 1)/q; end
+    else
+        if TS(1) < 0 && t == TS(1), q = exp(q); end   % shared with Y: the same exp(.) parameter
+        tX(:,k) = exp(q*Xa(:,k));
+    end
+end
+sd = exp(ls)*ones(size(Y));
+for k = 1:H
+    t = TS(1+K+k); q = par(1+K+k);
+    if t > 0
+        if q == 0, sd = sd.*abs(log(Xh(:,k))); else, sd = sd.*abs((Xh(:,k).^q - 1)/q); end
+    else
+        sd = sd.*exp(q*Xh(:,k));
+    end
+end
+nll = -log(normpdf(tY - tX*beta,0,sd)) - logJ;
+end
+
+function g = refGrad(nll,b)
+p = numel(b); g = zeros(p,1); h = 1e-6*max(1,abs(b));
+for j = 1:p
+    d = zeros(p,1); d(j) = h(j);
+    g(j) = (sum(nll(b+d)) - sum(nll(b-d)))/(2*h(j));
+end
+end
+
+function [seB,seH] = refSE(nll,b)
+% BHHH: outer product of central-difference scores; observed Hessian: central second differences
+p = numel(b); h = 1e-6*max(1,abs(b)); S = zeros(numel(nll(b)),p);
+for j = 1:p
+    d = zeros(p,1); d(j) = h(j);
+    S(:,j) = (nll(b+d) - nll(b-d))/(2*h(j));
+end
+seB = sqrt(diag(inv(S'*S)));
+if nargout > 1
+    f = @(x) sum(nll(x)); hh = 1e-4*max(1,abs(b)); Hm = zeros(p);
+    for i = 1:p
+        for j = i:p
+            di = zeros(p,1); di(i) = hh(i); dj = zeros(p,1); dj(j) = hh(j);
+            Hm(i,j) = (f(b+di+dj) - f(b+di-dj) - f(b-di+dj) + f(b-di-dj))/(4*hh(i)*hh(j));
+            Hm(j,i) = Hm(i,j);
+        end
+    end
+    seH = sqrt(diag(inv(Hm)));
+end
+end
