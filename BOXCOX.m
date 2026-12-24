@@ -237,7 +237,7 @@ else
 end
 
 % check variable ranges ...
-if sum([any(INPUT.Xa(:, EstimOpt.TransStruct(2:EstimOpt.NVARA+1) > 0) <= 0) , any(INPUT.Y) <= 0 && EstimOpt.TransStruct(1) > 0]) > 0
+if sum([any(INPUT.Xa(:, EstimOpt.TransStruct(2:EstimOpt.NVARA+1) > 0) <= 0) , any(INPUT.Y <= 0) && EstimOpt.TransStruct(1) > 0]) > 0
  	error('Box-Cox transformed variables must be strictly greater than zero')
 end
 if EstimOpt.NVARH > 0 && sum(any(min(INPUT.Xh(:,EstimOpt.TransStruct(EstimOpt.NVARA+2:end) > 0)) <= 1),2) > 0
