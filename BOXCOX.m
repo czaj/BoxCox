@@ -291,6 +291,11 @@ end
 EstimOpt.NVARBCt = sum(EstimOpt.TransActive(1:EstimOpt.NVARA+1) == 1);
 EstimOpt.NVARBCh = sum(EstimOpt.TransActive(EstimOpt.NVARA+2:end) == 1);
 
+% all positions of the estimated transformation parameters (a parameter shared by several variables has several)
+ts_act = EstimOpt.TransActive(EstimOpt.TransActive0 == 1); ...
+EstimOpt.TransActiveAll = zeros(size(EstimOpt.TransStruct)); ...
+EstimOpt.TransActiveAll(~isnan(EstimOpt.TransStruct)) = ts_act(EstimOpt.TransStructX);
+
 warning off MATLAB:mir_warning_maybe_uninitialized_temporary
 
 
@@ -393,7 +398,7 @@ Results.bhat_full = [Results.bhat(1:EstimOpt.NVARA); bt_tmp; Results.bhat(end)];
 
 if EstimOpt.HessEstFix == 1
 	f = LL_boxcox(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,Results.bhat_full);...
-	Results.jacobian_full = numdiff(@(B) LL_boxcox(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,B),f,Results.bhat_full,isequal(OptimOpt.FinDiffType,'central'),[ones(1,EstimOpt.NVARA),EstimOpt.TransActive,1]);
+	Results.jacobian_full = numdiff(@(B) LL_boxcox(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,B),f,Results.bhat_full,isequal(OptimOpt.FinDiffType,'central'),[ones(1,EstimOpt.NVARA),EstimOpt.TransActiveAll,1]);
 elseif EstimOpt.HessEstFix == 2
 	Results.jacobian_full = jacobianest(@(B) LL_boxcox(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,B),Results.bhat_full);
 elseif EstimOpt.HessEstFix == 3
@@ -401,6 +406,11 @@ elseif EstimOpt.HessEstFix == 3
 end
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.jacobian = Results.jacobian_full; ...
+    ts_pos = EstimOpt.NVARA + find(~isnan(EstimOpt.TransStruct)); ...
+    for i = 1:max(EstimOpt.TransStructX) % score of a shared transformation parameter = sum over all its positions
+        idx = ts_pos(EstimOpt.TransStructX == i); ...
+        Results.jacobian(:,idx(1)) = sum(Results.jacobian_full(:,idx),2);
+    end
     Results.jacobian(:,[ones(1,EstimOpt.NVARA),EstimOpt.TransActive,1] == 0) = []; ...
     Results.hess = Results.jacobian'*Results.jacobian;
 end
