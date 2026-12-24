@@ -6,7 +6,8 @@ function [Results, LL] = BOXCOX_loop(INPUT, EstimOpt, k)
 % The first run has the starting values of BOXCOX (EstimOpt.b0 if given). The others have
 % these values multiplied by random factors between 0.3 and 1.8, so that a starting value of
 % 0 (the default for exponential transformation parameters) is 0 in every run. Results is
-% the run with the highest log-likelihood, LL holds the k log-likelihoods. Call rng first to
+% the run with the highest log-likelihood, LL holds the k log-likelihoods (NaN for a run that
+% stopped with an error, for example an overflow at its starting values). Call rng first to
 % make the factors repeatable. INPUT and EstimOpt are described in BOXCOX and README.md.
 
 if k < 1
@@ -30,8 +31,13 @@ if k > 1
     for i = 2:k
         EstimOpt.b0 = b0.*unifrnd(0.3,1.8, length(b0),1);
         disp([num2str(i,'%1.0f'), '/', num2str(k, '%1.0f'), ' Box-Cox models'])
-        Results_loop{i} = BOXCOX(INPUT,EstimOpt);
-        LL(i) = Results_loop{i}.LL;
+        try
+            Results_loop{i} = BOXCOX(INPUT,EstimOpt);
+            LL(i) = Results_loop{i}.LL;
+        catch problem % the model cannot be estimated from these starting values: the other runs count
+            cprintf(rgb('DarkOrange'), 'WARNING: Run %d of %d stopped: %s\n', i, k, strrep(problem.message,newline,' '))
+            LL(i) = NaN;
+        end
     end
     ind = find(LL == max(LL));
     Results = Results_loop{ind};

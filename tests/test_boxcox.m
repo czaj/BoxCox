@@ -159,6 +159,14 @@ if isequal(get(0,'Diary'),'off')
     [~,R] = evalc('BOXCOX(IN,E)');
     assert(isempty(R.OutputLog) || isfile(R.OutputLog),'7: Results.OutputLog names a file that exists, or is empty');
 end
+
+%% 8. BOXCOX_loop goes on when a run stops with an error
+IN = struct('Y',X*beta + e,'Xa',X,'Xh',300*rand(n,1));
+E = quiet; E.b0 = [beta; 1; 0]; E.MaxIter = 0;     % runs evaluated at their starting values: exp(2*theta*Xh) overflows for theta > 1.2
+rng(1,'twister');
+[txt,R,LLs] = evalc('BOXCOX_loop(IN,E,6)');
+assert(any(isnan(LLs)) && isfinite(R.LL) && R.LL == max(LLs),'8: BOXCOX_loop with runs that stop with an error');
+assert(numel(strfind(txt,' stopped: ')) == sum(isnan(LLs)),'8: a warning for each run that stopped');
 end
 
 %% ------------------------------------------------------------------ helpers

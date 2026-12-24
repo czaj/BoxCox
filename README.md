@@ -94,14 +94,14 @@ Results saved to: <current folder>\boxcox_results.xlsx
 
 Missing values are not handled: remove the rows with `NaN` first (otherwise `fminunc` stops with `Objective function is undefined at initial point` or `returned NaN when evaluated`).
 
-`[Results,LL] = BOXCOX_loop(INPUT,EstimOpt,k)` estimates the model `k` times, the first time from the usual starting values and then from these values multiplied by random factors between 0.3 and 1.8 (set `rng` first to make this repeatable), and returns the run with the highest log-likelihood and the `k` log-likelihoods. A starting value of 0 stays 0: to vary the exponential transformation parameters, which start at 0 by default, give other values in `EstimOpt.b0`.
+`[Results,LL] = BOXCOX_loop(INPUT,EstimOpt,k)` estimates the model `k` times, the first time from the usual starting values and then from these values multiplied by random factors between 0.3 and 1.8 (set `rng` first to make this repeatable), and returns the run with the highest log-likelihood and the `k` log-likelihoods. A run that stops with an error (random starting values from which `exp(theta*x)` overflows) is reported with a warning and has the log-likelihood `NaN`; the others count. A starting value of 0 stays 0: to vary the exponential transformation parameters, which start at 0 by default, give other values in `EstimOpt.b0`.
 
 ## Options (fields of `EstimOpt`, all optional)
 
 | field | default | meaning |
 |---|---|---|
 | `TransStruct` | no transformation of Y and Xa; exponential for every column of Xh | Row vector with one entry for Y, one for each column of Xa and one for each column of Xh (see Model). If the entries for Xh are left out, an exponential variance function with a separate parameter for each column is assumed. Every column of Xh must have an entry different from `NaN`. |
-| `TransActive` | all parameters estimated | Vector of the same length; a 0 in the first position of a parameter fixes it at the value in `NotActive`. |
+| `TransActive` | all parameters estimated | Vector with an entry for Y, for each column of Xa and for each column of Xh (also when `TransStruct` leaves out those for Xh); a 0 in the first position of a parameter fixes it at the value in `NotActive`. |
 | `NotActive` | | Values of the fixed parameters, in the order of `TransStruct` (`lambda`, `theta`, or `log(alpha)` for the exponential transformation of Y). `TransStruct = [1 NaN NaN]`, `TransActive = [0 0 0]`, `NotActive = 0` is the log-linear model. |
 | `b0` | OLS of Y on Xa; 1 for Box–Cox and 0 for exponential parameters; log of the OLS residual standard deviation | Starting values: `[beta; estimated transformation parameters in the order of TransStruct; log(sigma)]`. A vector of the wrong length is ignored with a warning. |
 | `HessEstFix` | 1 | Covariance matrix of the estimates: 0, 1, 2 or 3, see Standard errors. Any other value stops with `BOXCOX:HessEstFix` before the estimation. |
