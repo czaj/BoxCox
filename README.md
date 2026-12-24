@@ -116,7 +116,7 @@ Missing values are not handled: remove the rows with `NaN` first (otherwise `fmi
 | `NamesY`, `NamesA`, `NamesH` | `'Y'`, `'1'`, `'2'`, ... | Names for the table (cell arrays of character vectors or string arrays). |
 | `spacing`, `precision` | 4, 4 | Layout of the printed table. |
 | `NP`, `NVARA` | rows of Y, columns of Xa | Read from the data. Leave them unset: other values are not checked and give wrong statistics (`LL0`, `stats`). |
-| `OutputFile` | no file | Name of a results file. The table and the statistics of the model are written to it (`.xlsx` if the name has no extension; `.csv` and the other formats of `writecell` work as well; an existing sheet is replaced). A name without a folder is taken relative to the current folder. |
+| `OutputFile` | no file | Name of a results file. The table and the statistics of the model are written to it (`.xlsx` if the name has no extension; `.csv` and the other formats of `writecell` work as well; an existing sheet is replaced). A name without a folder is taken relative to the current folder. With `BOXCOX_loop` the file is written once, for the run that is returned (that run is estimated once more from its starting values). |
 
 ## Standard errors
 

@@ -7,7 +7,7 @@ MATLAB code for maximum likelihood regression with Box–Cox or exponential tran
 - `BOXCOX.m`: `Results = BOXCOX(INPUT,EstimOpt)`, the only function a user calls. Checks the options, estimates with `fminunc`, computes the covariance matrix, prints the table.
 - `LL_boxcox.m`: negative log-likelihood of each observation for the full parameter vector (one position for Y, each regressor and each variance variable).
 - `LL_boxcox_MATlike.m`: objective for `fminunc`; maps the estimated parameters to the full vector and sums.
-- `BOXCOX_loop.m`: repeated estimation from random starting values.
+- `BOXCOX_loop.m`: repeated estimation from random starting values; returns the run with the highest log-likelihood (with `EstimOpt.OutputFile` that run is estimated once more, so that the file holds what is returned).
 - `demo.m`: six models on simulated data. `tests/`: `run_all_tests.m`, `test_boxcox.m`.
 
 ## Running

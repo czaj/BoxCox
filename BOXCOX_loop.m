@@ -4,6 +4,12 @@ if k < 1
     k = 1;
 end
 
+OutputFile = [];
+if k > 1 && isfield(EstimOpt,'OutputFile') % the results file is written once, for the run that is returned (below)
+    OutputFile = EstimOpt.OutputFile;
+    EstimOpt.OutputFile = [];
+end
+
 Results_loop = cell(k,1);
 disp([num2str(1,'%1.0f'), '/', num2str(k, '%1.0f'), ' Box-Cox models'])
 
@@ -20,6 +26,12 @@ if k > 1
     end
     ind = find(LL == max(LL));
     Results = Results_loop{ind};
+    if ~isempty(OutputFile) % the returned run once more, from its own starting values: the file holds what is returned
+        disp(['Best of ', num2str(k, '%1.0f'), ' Box-Cox models again, with the results file'])
+        EstimOpt.b0 = Results.b0_old;
+        EstimOpt.OutputFile = OutputFile;
+        Results = BOXCOX(INPUT,EstimOpt);
+    end
 else
     Results = Results_loop{1};
 end

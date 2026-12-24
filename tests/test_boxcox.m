@@ -128,6 +128,16 @@ assert(strcmp(C{1,1},'Box-Cox-exponential regression model') && abs(C{5,2} - R.D
 k = find(strcmp(C(:,1),'LL at convergence'));
 assert(isscalar(k) && abs(C{k,2} - R.LL) < 1e-6,'7: statistics in the results file');
 assert(~isfield(estimate(IN,rmfield(E,'OutputFile')),'OutputFile'),'7: no file and no field unless asked for');
+% BOXCOX_loop: the file is written once and holds the run that is returned
+deleteIfThere(f);
+rng(3,'twister');
+[txt,R,LLs] = evalc('BOXCOX_loop(IN,E,3)');
+C = readcell(f);
+k = find(strcmp(C(:,1),'LL at convergence'));
+assert(R.LL == max(LLs),'7: BOXCOX_loop returns the run with the highest log-likelihood');
+assert(abs(C{k,2} - R.LL) <= 4*eps(R.LL) && max(abs(cell2mat(C(5:7,2)) - R.DetailsA(:,1))) <= 4*eps(max(abs(R.DetailsA(:,1)))), ...
+    '7: BOXCOX_loop: the results file holds the returned run');
+assert(numel(strfind(txt,'Results saved to: ')) == 1 && strcmp(R.OutputFile,f),'7: BOXCOX_loop names the results file once');
 end
 
 %% ------------------------------------------------------------------ helpers
