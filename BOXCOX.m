@@ -437,7 +437,7 @@ if any(EstimOpt.TransStruct(1:EstimOpt.NVARA+1) < 0)
     Results.DetailsTS(EstimOpt.TransStruct(1:EstimOpt.NVARA+1) < 0,:) = [exp(bx(EstimOpt.TransStruct(1:EstimOpt.NVARA+1) < 0)), exp(bx(EstimOpt.TransStruct(1:EstimOpt.NVARA+1) < 0)).*stdx(EstimOpt.TransStruct(1:EstimOpt.NVARA+1) < 0), pv(exp(bx(EstimOpt.TransStruct(1:EstimOpt.NVARA+1) < 0)), exp(bx(EstimOpt.TransStruct(1:EstimOpt.NVARA+1) < 0)).*stdx(EstimOpt.TransStruct(1:EstimOpt.NVARA+1) < 0))];
 end
 if EstimOpt.TransStruct(1) < 0 
-    indx = find(EstimOpt.TransStruct(2:EstimOpt.NVARA+1) == EstimOpt.TransStruct(1));
+    indx = find(EstimOpt.TransStruct(2:EstimOpt.NVARA+1) == EstimOpt.TransStruct(1))';
     Results.DetailsTS([1; 1+indx],:) = [exp(exp(bt_tmp([1; 1+indx]))), exp(bt_tmp([1; 1+indx]) + exp(bt_tmp([1; 1+indx]))).*std_tmp([1; 1+indx]), pv(exp(exp(bt_tmp([1; 1+indx]))), exp(bt_tmp([1; 1+indx]) + exp(bt_tmp([1; 1+indx]))).*std_tmp([1; 1+indx]))];
 end
 Results.DetailsSIG = [exp(Results.bhat(end)) , exp(Results.bhat(end))*Results.std(end) , pv(exp(Results.bhat(end)) , exp(Results.bhat(end))*Results.std(end))];
