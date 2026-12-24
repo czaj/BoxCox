@@ -253,6 +253,11 @@ end
 % end
 
 % check names 
+for nm = {'NamesA','NamesY','NamesH'} % names given as a string array or as a character vector
+    if isfield(EstimOpt,nm{1}) && (isstring(EstimOpt.(nm{1})) || ischar(EstimOpt.(nm{1})))
+        EstimOpt.(nm{1}) = cellstr(EstimOpt.(nm{1}));
+    end
+end
 if isfield(EstimOpt,'NamesA') == 0 || isempty(EstimOpt.NamesA) || length(EstimOpt.NamesA) ~= EstimOpt.NVARA
     EstimOpt.NamesA = (1:EstimOpt.NVARA)';
     EstimOpt.NamesA = cellstr(num2str(EstimOpt.NamesA));

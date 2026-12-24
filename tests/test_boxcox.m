@@ -30,6 +30,9 @@ assert(max(abs(R3.std./seH - 1)) < 1e-3,'1: observed-Hessian standard errors');
 assert(all(abs(R3.bhat - truth) < 4*R3.std),'1: true parameters not recovered within 4 standard errors');
 assert(isequal(size(R1.R_out),[10 11]) && strcmp(R1.R_out{4,6},'Lambda0') && strcmp(R1.R_out{6,6},'Lambda1'),'1: layout of Results.R_out');
 assert(abs(R1.stats(2) - R1.LL) < 1e-12 && R1.stats(5) == n && R1.stats(6) == 6,'1: Results.stats');
+E = quiet; E.TransStruct = TS; E.MaxIter = 2; E.NamesY = 'price'; E.NamesA = ["const";"x2";"x3"];
+Rn = estimate(IN,E);                              % names as a character vector and as a string array
+assert(isequal(Rn.R_out(4:7,1),{'price';'const';'x2';'x3'}),'1: names given as char or string');
 
 %% 2. one Box-Cox parameter shared by Y and both regressors
 T = X; T(:,2) = bc(X(:,2),0.5); T(:,3) = bc(X(:,3),0.5);
