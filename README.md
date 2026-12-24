@@ -104,7 +104,7 @@ Missing values are not handled: remove the rows with `NaN` first (otherwise `fmi
 | `TransActive` | all parameters estimated | Vector of the same length; a 0 in the first position of a parameter fixes it at the value in `NotActive`. |
 | `NotActive` | | Values of the fixed parameters, in the order of `TransStruct` (`lambda`, `theta`, or `log(alpha)` for the exponential transformation of Y). `TransStruct = [1 NaN NaN]`, `TransActive = [0 0 0]`, `NotActive = 0` is the log-linear model. |
 | `b0` | OLS of Y on Xa; 1 for Box–Cox and 0 for exponential parameters; log of the OLS residual standard deviation | Starting values: `[beta; estimated transformation parameters in the order of TransStruct; log(sigma)]`. A vector of the wrong length is ignored with a warning. |
-| `HessEstFix` | 1 | Covariance matrix of the estimates, see Standard errors. |
+| `HessEstFix` | 1 | Covariance matrix of the estimates: 0, 1, 2 or 3, see Standard errors. Any other value stops with `BOXCOX:HessEstFix` before the estimation. |
 | `Algorithm` | `'quasi-newton'` | `'trust-region'` needs `GradObj = 'on'`. |
 | `GradObj` | `'off'` | `'off'`: `fminunc` differentiates numerically; `'on'`: the gradient is computed by `numdiff` (also numerical; the package has no analytical gradient). |
 | `Hessian` | `'off'`; `'user-supplied'` with `'trust-region'` | `'user-supplied'` gives `fminunc` the BHHH approximation. |

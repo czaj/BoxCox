@@ -51,6 +51,9 @@ end
 if ~isfield(EstimOpt, 'HessEstFix') || isempty(EstimOpt.HessEstFix)
     EstimOpt.HessEstFix = 1;
 end
+if ~isscalar(EstimOpt.HessEstFix) || ~any(EstimOpt.HessEstFix == [0 1 2 3]) % any other value left Results.hess undefined after the estimation
+    error('BOXCOX:HessEstFix','EstimOpt.HessEstFix must be 0, 1, 2 or 3 (see README, Standard errors)')
+end
 if ~isfield(EstimOpt, 'NP') || isempty(EstimOpt.NP)
     EstimOpt.NP = size(INPUT.Y,1);
 end

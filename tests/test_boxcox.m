@@ -109,6 +109,8 @@ IN.Y = abs(IN.Y) + 1;
 assert(strcmp(id,'BOXCOX:NotActive'),'6: TransActive without NotActive');
 msg = failure(IN,struct('TransStruct',[1 NaN]));
 assert(contains(msg,'Incorrect length of transformation parameter indicators'),'6: TransStruct of wrong length');
+[~,id] = failure(IN,struct('TransStruct',[1 NaN NaN NaN],'HessEstFix',4));
+assert(strcmp(id,'BOXCOX:HessEstFix'),'6: HessEstFix other than 0, 1, 2, 3');
 
 %% 7. optional results file
 f = fullfile(fileparts(mfilename('fullpath')),'tmp_test_boxcox_output.xlsx');
