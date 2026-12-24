@@ -150,7 +150,7 @@ The table is printed. A file is written only if `EstimOpt.OutputFile` is given; 
 
 ## Tests
 
-    matlab -batch "run('<path>/BoxCox/tests/run_all_tests.m')"
+    matlab -batch "run('<path>/BoxCox/tests/run_BoxCox_tests.m')"
 
 runs `tests/test_boxcox.m` (about 15 s) and ends with an error if a check fails. The test compares the log-likelihood, the gradient and both kinds of standard errors with an independent computation on simulated data, and checks that the true parameters are recovered. It needs Tools on the path or in a folder `Tools` next to `BoxCox`.
 

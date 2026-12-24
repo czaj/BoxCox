@@ -8,7 +8,7 @@ MATLAB code for maximum likelihood regression with Box–Cox or exponential tran
 - `LL_boxcox.m`: negative log-likelihood of each observation for the full parameter vector (one position for Y, each regressor and each variance variable).
 - `LL_boxcox_MATlike.m`: objective for `fminunc`; maps the estimated parameters to the full vector and sums.
 - `BOXCOX_loop.m`: repeated estimation from random starting values; returns the run with the highest log-likelihood (with `EstimOpt.OutputFile` that run is estimated once more, so that the file holds what is returned).
-- `demo.m`: six models on simulated data. `tests/`: `run_all_tests.m`, `test_boxcox.m`.
+- `demo.m`: six models on simulated data. `tests/`: `run_BoxCox_tests.m`, `test_boxcox.m`.
 
 ## Running
 
@@ -17,7 +17,7 @@ MATLAB code for maximum likelihood regression with Box–Cox or exponential tran
       matlab -batch "addpath('<BoxCox>'); addpath(genpath('<Tools>')); my_script"
 
 - Demo (a few seconds): replace `my_script` by `demo`.
-- Tests (about 15 s, exit code 1 if a check fails): `matlab -batch "run('<BoxCox>/tests/run_all_tests.m')"`. Run them after every change to an `.m` file and add a check for every defect you fix.
+- Tests (about 15 s, exit code 1 if a check fails): `matlab -batch "run('<BoxCox>/tests/run_BoxCox_tests.m')"`. Run them after every change to an `.m` file and add a check for every defect you fix.
 - `EstimOpt.Diagnostics = 'off'` shortens the log. To keep the printed output away from the screen use `[txt,Results] = evalc('BOXCOX(INPUT,EstimOpt)')`.
 - For a fixed data set the result is deterministic; `BOXCOX_loop` draws its starting values from the global random stream (`rng`).
 - `BOXCOX` leaves its estimates in `global B_backup` (through `outputf` of Tools) and sets `format shortG; format compact`. Run `clear global B_backup` before estimating a DCE model in the same session, or it may start from these values.
