@@ -21,7 +21,7 @@ Each variable has its own entry in `EstimOpt.TransStruct`:
 
 Variables with the same number share one parameter (for example `[1 NaN 1 1]`: one `lambda` for Y and two regressors). A regressor that shares the negative number of the dependent variable is transformed with the same `alpha`.
 
-The standard deviation of the error is multiplied by `abs((z^lambda - 1)/lambda)` for a Box–Cox entry and by `exp(theta*z)` for an exponential entry of each column `z` of `INPUT.Xh`. A Box–Cox variance variable must be greater than 1; if its minimum is not, the variable is shifted so that the minimum is 1.01 and a warning is printed.
+The standard deviation of the error is multiplied by `abs((z^lambda - 1)/lambda)` for a Box–Cox entry and by `exp(theta*z)` for an exponential entry of each column `z` of `INPUT.Xh`. A Box–Cox variance variable must be greater than 1; if the minimum of one of them is not, every Box–Cox variance variable is shifted so that its minimum is 1.01 and a warning is printed.
 
 The likelihood is that of `y`: it contains the Jacobian of the transformation of the dependent variable, `(lambda - 1)*log(y)` or `log(alpha) + alpha*y`.
 
@@ -125,7 +125,7 @@ Missing values are not handled: remove the rows with `NaN` first (otherwise `fmi
 | 1 (default) | BHHH: inverse of the outer product of the numerical scores (`numdiff`). |
 | 2 | BHHH with scores from `jacobianest` (slower, more accurate derivatives). |
 | 3 | Inverse of the numerical Hessian of the log-likelihood at the estimates (the observed Hessian, `hessian` of DERIVESTsuite). |
-| 0 | Inverse of the Hessian returned by `fminunc`. With a numerical gradient this matrix is imprecise: in test models its standard errors differed from those of option 3 by up to several hundred percent. Not recommended. |
+| 0 | Inverse of the Hessian returned by `fminunc`. With a numerical gradient this matrix is imprecise: in test models its standard errors differed from those of option 3 by up to several hundred percent and were complex numbers (negative variances) in half of them. Not recommended. |
 
 No robust (sandwich) covariance is computed. `p-value` is the two-sided normal test of the reported coefficient against 0, and the stars mean `***` p<0.01, `**` p<0.05, `*` p<0.10. For `Theta` and `Sigma` the reported value and its standard error (delta method) refer to `exp(theta)`, `exp(alpha)` and `sigma`, so the test against 0 is not informative for them: no effect of an exponential transformation is `Theta = 1`. For `Lambda`, 0 is the logarithm and 1 the linear form.
 
