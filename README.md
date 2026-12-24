@@ -90,6 +90,8 @@ LL at convergence: -3636.5523
 - `INPUT.Xa`: n-by-NVARA regressors. A constant is not added: include a column of ones.
 - `INPUT.Xh` (optional): n-by-NVARH variables of the error variance.
 
+Missing values are not handled: remove the rows with `NaN` first (otherwise `fminunc` stops with `Objective function is undefined at initial point`).
+
 `[Results,LL] = BOXCOX_loop(INPUT,EstimOpt,k)` estimates the model `k` times, the first time from the usual starting values and then from these values multiplied by random factors between 0.3 and 1.8 (set `rng` first to make this repeatable), and returns the run with the highest log-likelihood and the `k` log-likelihoods.
 
 ## Options (fields of `EstimOpt`, all optional)
@@ -111,6 +113,7 @@ LL at convergence: -3636.5523
 | `FunValCheck`, `Diagnostics` | `'on'`, `'on'` | Passed to `fminunc`; `Diagnostics = 'off'` shortens the output. |
 | `NamesY`, `NamesA`, `NamesH` | `'Y'`, `'1'`, `'2'`, ... | Names for the table (cell arrays of character vectors or string arrays). |
 | `spacing`, `precision` | 4, 4 | Layout of the printed table. |
+| `NP`, `NVARA` | rows of Y, columns of Xa | Read from the data. Leave them unset: other values are not checked and give wrong statistics (`LL0`, `stats`). |
 
 ## Standard errors
 
