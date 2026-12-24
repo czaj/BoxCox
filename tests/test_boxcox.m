@@ -55,7 +55,12 @@ for fd = {'forward','central'}
     gr = refGrad(nll,b);
     assert(abs(f - sum(nll(b))) < 1e-8*abs(f),'2: function value');
     assert(max(abs(g - gr)./max(1,abs(gr))) < 1e-5,['2: gradient with a shared parameter, ' fd{1} ' differences']);
+    [~,gu,hu] = LL_boxcox_MATlike(IN.Y,IN.Xa,zeros(n,0),R1.EstimOpt,struct('GradObj','on','Hessian','user-supplied','FinDiffType',fd{1}),b);
+    assert(isequal(gu,g),['2: gradient with a user-supplied Hessian, ' fd{1} ' differences']);   % the same derivatives in both branches
+    assert(isequal(size(hu),[numel(b) numel(b)]) && all(eig((hu + hu')/2) > 0),'2: BHHH matrix returned as the Hessian');
+    gfd.(fd{1}) = g;
 end
+assert(~isequal(gfd.forward,gfd.central),'2: forward and central differences give different gradients');
 
 %% 3. exponential transformation with one parameter for Y and both regressors
 T = X; T(:,2) = exp(0.3*X(:,2)); T(:,3) = exp(0.3*X(:,3));
@@ -91,6 +96,9 @@ assert(max(abs(R1.bhat(1:3) - bols)) < 1e-4,'5: coefficients equal OLS of log(Y)
 assert(R1.bhat(4) == 0 && isnan(R1.std(4)),'5: fixed parameter reported with its value and no standard error');
 s2 = st(4)*(n-3)/n;                               % ML variance
 assert(abs(R1.LL - (-n/2*(log(2*pi*s2) + 1) - sum(log(IN.Y)))) < 1e-4,'5: log-likelihood of the log-linear model');
+E.NotActive = 1e-12;                              % abs(lambda) equal to EstimOpt.EPS: the power formula, next to the logarithm
+R2 = estimate(IN,E);                              % (Y.^lambda - 1)/lambda is accurate to about 1e-4 there, the log-likelihood to about 1e-2
+assert(abs(R2.LL - R1.LL) < 0.1 && max(abs(R2.bhat(1:3) - bols)) < 1e-3,'5: lambda fixed at EstimOpt.EPS');
 
 %% 6. error messages
 IN = struct('Y',X*beta + e,'Xa',X); IN.Y(3) = -1;
