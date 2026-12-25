@@ -14,14 +14,25 @@ Estimate again:
 
 Standard errors to recompute:
 
-- Models in which several variables share one transformation parameter, with the default
-  `HessEstFix`: the standard errors were wrong (in examples by 50% to 250%), and so was the
-  gradient with `GradObj = 'on'`.
+- Models in which several variables share one transformation parameter, with BHHH standard errors
+  (`HessEstFix = 1`, the default of 1.0.0, or 2): the standard errors were wrong (in examples by
+  50% to 250%), and so was the gradient with `GradObj = 'on'`.
 - `HessEstFix = 3` (numerical Hessian) gave `NaN` or arbitrary numbers; it is now the observed
   Hessian.
 - Tables with standard errors of 0.0000 and p-values `NaN`: the matrix behind them was not
   positive definite and none of the standard errors of the model can be relied on. They are now
   `NaN`, with a warning.
+
+Changed default (a value that you set yourself is kept):
+
+- **Standard errors come from the inverse of the observed Hessian** (`HessEstFix = 3`), as in the
+  DCE, CDM and DistFit packages; the default was BHHH, the inverse of the outer product of the
+  scores. Estimates and log-likelihoods do not change. For a correct model the two usually differ
+  little (up to 6% in five models of `demo.m`), for a misspecified one by more. With a Box-Cox
+  variance variable that has values close to 1 (model 5 of `demo.m`) BHHH is far off also for a
+  correct model: in a simulation 1.5 times the spread of the estimates, the new standard errors
+  0.98 to 1.01 times. The output says which matrix was used. The old behaviour:
+  `EstimOpt.HessEstFix = 1`.
 
 Fixed: crashes when Y and two or more regressors share the exponential parameter and with some
 option values; start values of exponential variance parameters; the option `'central'`;

@@ -21,13 +21,15 @@ T = X; T(:,2) = bc(X(:,2),-0.5);
 IN = struct('Y',(1 + 0.4*(T*beta + e)).^(1/0.4),'Xa',X);
 TS = [1 NaN 2 NaN]; truth = [beta; 0.4; -0.5; 0];
 E = quiet; E.TransStruct = TS;
-R1 = estimate(IN,E);                                   % default: HessEstFix = 1 (BHHH)
-E.HessEstFix = 3; R3 = estimate(IN,E);                 % inverse of the observed Hessian
+[txt3,R3] = evalc('BOXCOX(IN,E)');                     % default: HessEstFix = 3, inverse of the observed Hessian
+E.HessEstFix = 1; [txt1,R1] = evalc('BOXCOX(IN,E)');   % BHHH
 nll = @(b) refNLL(IN.Y,IN.Xa,zeros(n,0),TS,b);
 assert(abs(R1.LL + sum(nll(R1.bhat))) < 1e-8*abs(R1.LL),'1: log-likelihood differs from the direct computation');
 [seB,seH] = refSE(nll,R1.bhat);
 assert(max(abs(R1.std./seB - 1)) < 1e-4,'1: BHHH standard errors');
-assert(max(abs(R3.std./seH - 1)) < 1e-3,'1: observed-Hessian standard errors');
+assert(max(abs(R3.std./seH - 1)) < 1e-3 && R3.EstimOpt.HessEstFix == 3,'1: observed-Hessian standard errors, the default');
+assert(isequal(R1.bhat,R3.bhat) && isequal(R1.LL,R3.LL),'1: the estimates do not depend on HessEstFix');
+assert(contains(txt3,'Covariance matrix: inverse of the numerical (observed) Hessian') && contains(txt1,'Covariance matrix: BHHH'),'1: the output names the covariance matrix');
 assert(all(abs(R3.bhat - truth) < 4*R3.std),'1: true parameters not recovered within 4 standard errors');
 assert(isequal(size(R1.R_out),[10 11]) && strcmp(R1.R_out{4,6},'Lambda0') && strcmp(R1.R_out{6,6},'Lambda1'),'1: layout of Results.R_out');
 assert(abs(R1.stats(2) - R1.LL) < 1e-12 && R1.stats(5) == n && R1.stats(6) == 6,'1: Results.stats');
@@ -41,8 +43,8 @@ T = X; T(:,2) = bc(X(:,2),0.5); T(:,3) = bc(X(:,3),0.5);
 IN = struct('Y',(1 + 0.5*(T*beta + 0.5*e)).^(1/0.5),'Xa',X);
 TS = [1 NaN 1 1]; truth = [beta; 0.5; log(0.5)];
 E = quiet; E.TransStruct = TS;
-R1 = estimate(IN,E);
-E.HessEstFix = 3; R3 = estimate(IN,E);
+R3 = estimate(IN,E);
+E.HessEstFix = 1; R1 = estimate(IN,E);
 E.HessEstFix = 2; R2 = estimate(IN,E);
 nll = @(b) refNLL(IN.Y,IN.Xa,zeros(n,0),TS,b);
 assert(abs(R1.LL + sum(nll(R1.bhat))) < 1e-8*abs(R1.LL),'2: log-likelihood');
@@ -79,7 +81,7 @@ assert(max(abs(R3.DetailsTS([1 3 4],1) - exp(exp(R3.bhat(4))))) < 1e-12,'3: repo
 
 %% 4. linear model with the default (exponential) variance function, default starting values
 IN = struct('Y',X*beta + 0.5*exp(0.4*Z).*e,'Xa',X,'Xh',Z);
-R1 = estimate(IN,quiet);                               % no TransStruct: no transformation, exp. variance function
+R1 = estimate(IN,setfield(quiet,'HessEstFix',1)); %#ok<SFLD> no TransStruct: no transformation, exp. variance function
 TS = [NaN NaN NaN NaN -1]; truth = [beta; 0.4; log(0.5)];
 assert(isequaln(R1.EstimOpt.TransStruct,TS),'4: default TransStruct');
 assert(R1.b0_old(end-1) == 0,'4: exponential variance parameters start at 0');

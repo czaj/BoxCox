@@ -9,7 +9,7 @@ rng(10000001);
 EstimOpt.GradObj = 'off';
 EstimOpt.Hessian = 'off';
 EstimOpt.EPS = 1.e-12; % overall precision level
-EstimOpt.HessEstFix = 1;
+EstimOpt.HessEstFix = 3; % standard errors from the observed Hessian (the default); 1 or 2 for BHHH
 
 %% Generating Xa matrix
 mu = [1,2,1];

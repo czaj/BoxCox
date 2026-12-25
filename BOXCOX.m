@@ -13,8 +13,8 @@ function Results = BOXCOX(INPUT, varargin) % INPUT,EstimOpt
 %                   positive number - Box-Cox transformation, (v^lambda - 1)/lambda;
 %                   negative number - exponential transformation, exp(theta*v);
 %                   NaN or 0 - not transformed; equal numbers share one parameter
-%     HessEstFix    covariance matrix: 1 BHHH (default), 2 BHHH with more accurate scores,
-%                   3 inverse of the observed Hessian
+%     HessEstFix    covariance matrix: 3 inverse of the observed Hessian at the estimates
+%                   (default), 1 BHHH, 2 BHHH with more accurate scores
 %     NamesY, NamesA, NamesH   names for the table
 %     OutputFile    name of a results file (none is written without it)
 %
@@ -74,7 +74,7 @@ if ~isfield(EstimOpt, 'EPS') || isempty(EstimOpt.EPS)
     EstimOpt.EPS = 1.e-12; % overall precision level
 end
 if ~isfield(EstimOpt, 'HessEstFix') || isempty(EstimOpt.HessEstFix)
-    EstimOpt.HessEstFix = 1;
+    EstimOpt.HessEstFix = 3; % the observed Hessian, as in the other packages
 end
 if ~isscalar(EstimOpt.HessEstFix) || ~any(EstimOpt.HessEstFix == [0 1 2 3]) % any other value left Results.hess undefined after the estimation
     error('BOXCOX:HessEstFix','EstimOpt.HessEstFix must be 0, 1, 2 or 3 (see README, Standard errors)')
@@ -621,8 +621,17 @@ clocknote = clock;
 tocnote = toc;
 [~,DayName] = weekday(now,'long');
 
+if EstimOpt.HessEstFix == 0
+    covtxt = 'inverse of the Hessian returned by fminunc';
+elseif EstimOpt.HessEstFix == 3
+    covtxt = 'inverse of the numerical (observed) Hessian';
+else
+    covtxt = 'BHHH (outer product of the scores)';
+end
+
 disp(' ');
 disp(['LL at convergence: ',num2str(Results.LL,'%8.4f')])
+disp(['Covariance matrix: ',covtxt])
 disp(' ')
 disp(['Estimation completed on ' DayName ', ' num2str(clocknote(1)) '-' sprintf('%02.0f',clocknote(2)) '-' sprintf('%02.0f',clocknote(3)) ' at ' sprintf('%02.0f',clocknote(4)) ':' sprintf('%02.0f',clocknote(5)) ':' sprintf('%02.0f',clocknote(6))])
 disp(['Estimation took ' num2str(tocnote) ' seconds ('  num2str(floor(tocnote/(60*60))) ' hours ' num2str(floor(rem(tocnote,60*60)/60)) ' minutes ' num2str(rem(tocnote,60)) ' seconds).']);
@@ -643,13 +652,6 @@ if isfield(EstimOpt,'OutputFile') && ~isempty(EstimOpt.OutputFile) % written onl
     end
     if isempty(regexp(fname,'^([A-Za-z]:[\\/]|[\\/])','once')) % a name without a folder is relative to the current folder
         fname = fullfile(pwd,fname);
-    end
-    if EstimOpt.HessEstFix == 0
-        covtxt = 'inverse of the Hessian returned by fminunc';
-    elseif EstimOpt.HessEstFix == 3
-        covtxt = 'inverse of the numerical (observed) Hessian';
-    else
-        covtxt = 'BHHH (outer product of the scores)';
     end
     S_out = cell(9,size(Results.R_out,2));
     S_out(2:9,1) = {'LL at convergence';'LL of the linear model with a constant only';'1 - LL/LL0';'AICc/n';'n (observations)';'k (parameters)';'Covariance matrix';'Significance'};

@@ -56,7 +56,6 @@ INPUT.Y = (1 + 0.5*(2 + 1*x + 0.5*randn(n,1))).^(1/0.5);     % (Y^0.5 - 1)/0.5 =
 EstimOpt.TransStruct = [1 NaN NaN];    % Box-Cox for Y; constant and x not transformed
 EstimOpt.NamesY = {'y'};
 EstimOpt.NamesA = {'const';'x'};
-EstimOpt.HessEstFix = 3;               % standard errors from the inverse of the observed Hessian
 EstimOpt.Diagnostics = 'off';          % no fminunc diagnostics block
 EstimOpt.OutputFile = 'boxcox_results.xlsx';                 % optional: table and statistics in a file
 Results = BOXCOX(INPUT,EstimOpt);
@@ -78,6 +77,7 @@ var       coef.      st.err.   p-value
 Sigma    0.5025***    0.0675    0.0000
 
 LL at convergence: -3636.5523
+Covariance matrix: inverse of the numerical (observed) Hessian
 [...]
 Results saved to: <current folder>\boxcox_results.xlsx
 ```
@@ -104,7 +104,7 @@ Missing values are not handled: remove the rows with `NaN` first (otherwise `fmi
 | `TransActive` | all parameters estimated | Vector with an entry for Y, for each column of Xa and for each column of Xh (also when `TransStruct` leaves out those for Xh); a 0 in the first position of a parameter fixes it at the value in `NotActive`. |
 | `NotActive` | | Values of the fixed parameters, in the order of `TransStruct` (`lambda`, `theta`, or `log(alpha)` for the exponential transformation of Y). `TransStruct = [1 NaN NaN]`, `TransActive = [0 0 0]`, `NotActive = 0` is the log-linear model. |
 | `b0` | OLS of Y on Xa; 1 for Box–Cox and 0 for exponential parameters; log of the OLS residual standard deviation | Starting values: `[beta; estimated transformation parameters in the order of TransStruct; log(sigma)]`. A vector of the wrong length is ignored with a warning. |
-| `HessEstFix` | 1 | Covariance matrix of the estimates: 0, 1, 2 or 3, see Standard errors. Any other value stops with `BOXCOX:HessEstFix` before the estimation. |
+| `HessEstFix` | 3 | Covariance matrix of the estimates: 3 (observed Hessian), 1 or 2 (BHHH) or 0, see Standard errors. Any other value stops with `BOXCOX:HessEstFix` before the estimation. |
 | `Algorithm` | `'quasi-newton'` | `'trust-region'` needs `GradObj = 'on'`. |
 | `GradObj` | `'off'` | `'off'`: `fminunc` differentiates numerically; `'on'`: the gradient is computed by `numdiff` (also numerical; the package has no analytical gradient). |
 | `Hessian` | `'off'`; `'user-supplied'` with `'trust-region'` | `'user-supplied'` gives `fminunc` the BHHH approximation. |
@@ -122,12 +122,14 @@ Missing values are not handled: remove the rows with `NaN` first (otherwise `fmi
 
 | `HessEstFix` | covariance matrix |
 |---|---|
-| 1 (default) | BHHH: inverse of the outer product of the numerical scores (`numdiff`). |
+| 3 (default) | Inverse of the numerical Hessian of the log-likelihood at the estimates (the observed Hessian, `hessian` of DERIVESTsuite). |
+| 1 | BHHH: inverse of the outer product of the numerical scores (`numdiff`). The default until 25 December 2026, also of version 1.0.0. |
 | 2 | BHHH with scores from `jacobianest` (slower, more accurate derivatives). |
-| 3 | Inverse of the numerical Hessian of the log-likelihood at the estimates (the observed Hessian, `hessian` of DERIVESTsuite). |
 | 0 | Inverse of the Hessian returned by `fminunc`. With a numerical gradient this matrix is imprecise: in test models its standard errors differed from those of option 3 by up to several hundred percent, and in half of them it was not positive definite. Not recommended. |
 
-If the matrix is not positive definite, its inverse is not a covariance matrix (variances can be negative): every standard error is then `NaN`, a warning is printed, and the table has no p-values and no stars. The estimates are not at a maximum of the likelihood (see Convergence), a parameter is not identified (collinear regressors, a parameter without effect on the likelihood), or the matrix is inaccurate (option 0). Version 1.0.0 and earlier printed standard errors of 0.0000 with the p-value `NaN` in this case, next to others that looked ordinary but cannot be relied on.
+The line "Covariance matrix:" under the table, and the same row of the results file, say which one was used. The estimates do not depend on it.
+
+If the matrix is not positive definite, its inverse is not a covariance matrix (variances can be negative): every standard error is then `NaN`, a warning is printed, and the table has no p-values and no stars. The estimates are not at a maximum of the likelihood (see Convergence), a parameter is not identified (collinear regressors, a parameter without effect on the likelihood), or the matrix is inaccurate: option 0, and option 3 when a regressor with an exponential transformation varies little around a large mean (values of 20 to 21, a calendar year). Then subtract a constant from this regressor. The model stays the same: `theta`, `sigma` and the log-likelihood do not change, and the coefficient is multiplied by `exp(theta*c)`. Version 1.0.0 and earlier printed standard errors of 0.0000 with the p-value `NaN` in this case, next to others that looked ordinary but cannot be relied on.
 
 No robust (sandwich) covariance is computed. `p-value` is the two-sided normal test of the reported coefficient against 0, and the stars mean `***` p<0.01, `**` p<0.05, `*` p<0.10. For `Theta` and `Sigma` the reported value and its standard error (delta method) refer to `exp(theta)`, `exp(alpha)` and `sigma`, so the test against 0 is not informative for them: no effect of an exponential transformation is `Theta = 1`. For `Lambda`, 0 is the logarithm and 1 the linear form.
 
