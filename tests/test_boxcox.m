@@ -225,6 +225,16 @@ assert(R.LL > -f - 1e-3 && R.gain < 1e-3 && ~contains(txt,'WARNING'),'10: expone
 IN = struct('Y',L,'Xa',[X(:,1) 0*x1 X(:,3)]); E.TransStruct = [NaN NaN -1 NaN];
 [txt,R] = evalc('BOXCOX(IN,E)');
 assert(isnan(R.gain) && contains(txt,'WARNING'),'10: parameter without effect on the likelihood');
+
+%% 11. natural units: the example of the README with Y and with 1000*Y (there fminunc alone stops 32 units before the maximum)
+rng(1,'twister'); x = 1 + 2*rand(2000,1);
+IN = struct('Y',(1 + 0.5*(2 + x + 0.5*randn(2000,1))).^(1/0.5),'Xa',[ones(2000,1) x]);
+E = quiet; E.TransStruct = [1 NaN NaN]; E.HessEstFix = 3;
+R = estimate(IN,E);
+IN.Y = 1000*IN.Y;
+[txt,R2] = evalc('BOXCOX(IN,E)');
+assert(abs((R2.LL - R2.LL0) - (R.LL - R.LL0)) < 1e-3 && abs(R2.bhat(3) - R.bhat(3)) < 0.01*R.std(3),'11: lambda and LL - LL0 do not depend on the units of Y');
+assert(abs(R2.std(3)/R.std(3) - 1) < 0.01 && ~contains(txt,'WARNING'),'11: standard error of lambda in other units');
 end
 
 %% ------------------------------------------------------------------ helpers
