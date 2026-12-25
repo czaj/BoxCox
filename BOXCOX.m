@@ -18,8 +18,9 @@ function Results = BOXCOX(INPUT, varargin) % INPUT,EstimOpt
 %     NamesY, NamesA, NamesH   names for the table
 %     OutputFile    name of a results file (none is written without it)
 %
-%   Results    estimates (bhat), standard errors (std), log-likelihood (LL), the printed
-%              table (R_out) and more; gain - above 0.001 or NaN if the maximum was not reached
+%   Results    estimates (bhat), standard errors (std; NaN if the matrix behind them is not
+%              positive definite), log-likelihood (LL), the printed table (R_out) and more;
+%              gain - above 0.001 or NaN if the maximum was not reached
 %
 % The model, all options, all fields of Results and an example are in README.md. Needs the
 % Tools library (https://github.com/czaj/Tools). See also BOXCOX_loop.
@@ -488,6 +489,12 @@ if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
 end
 
 Results.ihess = inv(Results.hess);
+s_h = sqrt(abs(diag(Results.hess)));
+[~,p_h] = chol(Results.hess./(s_h*s_h')); % scaled, so that the units of the variables do not matter
+if p_h > 0 || ~all(diag(Results.ihess) > 0) % the inverse is not a covariance matrix: negative variances, imaginary standard errors
+    cprintf(rgb('DarkOrange'), 'WARNING: The matrix behind the standard errors (HessEstFix = %d) is not positive definite: the estimates are not at a maximum of the likelihood, a parameter is not identified, or the matrix is inaccurate. Standard errors are not available (NaN)\n', EstimOpt.HessEstFix)
+    Results.ihess(:) = NaN;
+end
 Results.std = sqrt(diag(Results.ihess));
 
 std_tmp = zeros(sum(EstimOpt.TransActive0 == 1,2),1); ...

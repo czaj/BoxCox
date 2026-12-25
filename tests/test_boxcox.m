@@ -235,6 +235,10 @@ IN.Y = 1000*IN.Y;
 [txt,R2] = evalc('BOXCOX(IN,E)');
 assert(abs((R2.LL - R2.LL0) - (R.LL - R.LL0)) < 1e-3 && abs(R2.bhat(3) - R.bhat(3)) < 0.01*R.std(3),'11: lambda and LL - LL0 do not depend on the units of Y');
 assert(abs(R2.std(3)/R.std(3) - 1) < 0.01 && ~contains(txt,'WARNING'),'11: standard error of lambda in other units');
+E.MaxIter = 2;                                    % the same model, stopped before the maximum: the Hessian is not positive definite
+[txt,R] = evalc('BOXCOX(IN,E)');
+assert(min(eig(R.hess)) < 0 && all(isnan(R.std)) && all(isnan(R.ihess(:))) && isreal(R.R),'11: no standard errors without a positive definite Hessian');
+assert(contains(txt,'is not positive definite'),'11: warning that there are no standard errors');
 end
 
 %% ------------------------------------------------------------------ helpers

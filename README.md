@@ -125,7 +125,9 @@ Missing values are not handled: remove the rows with `NaN` first (otherwise `fmi
 | 1 (default) | BHHH: inverse of the outer product of the numerical scores (`numdiff`). |
 | 2 | BHHH with scores from `jacobianest` (slower, more accurate derivatives). |
 | 3 | Inverse of the numerical Hessian of the log-likelihood at the estimates (the observed Hessian, `hessian` of DERIVESTsuite). |
-| 0 | Inverse of the Hessian returned by `fminunc`. With a numerical gradient this matrix is imprecise: in test models its standard errors differed from those of option 3 by up to several hundred percent and were complex numbers (negative variances) in half of them. Not recommended. |
+| 0 | Inverse of the Hessian returned by `fminunc`. With a numerical gradient this matrix is imprecise: in test models its standard errors differed from those of option 3 by up to several hundred percent, and in half of them it was not positive definite. Not recommended. |
+
+If the matrix is not positive definite, its inverse is not a covariance matrix (variances can be negative): every standard error is then `NaN`, a warning is printed, and the table has no p-values and no stars. The estimates are not at a maximum of the likelihood (see Convergence), a parameter is not identified (collinear regressors, a parameter without effect on the likelihood), or the matrix is inaccurate (option 0). Version 1.0.0 and earlier printed standard errors of 0.0000 with the p-value `NaN` in this case, next to others that looked ordinary but cannot be relied on.
 
 No robust (sandwich) covariance is computed. `p-value` is the two-sided normal test of the reported coefficient against 0, and the stars mean `***` p<0.01, `**` p<0.05, `*` p<0.10. For `Theta` and `Sigma` the reported value and its standard error (delta method) refer to `exp(theta)`, `exp(alpha)` and `sigma`, so the test against 0 is not informative for them: no effect of an exponential transformation is `Theta = 1`. For `Lambda`, 0 is the logarithm and 1 the linear form.
 
@@ -145,7 +147,7 @@ The table is printed. A file is written only if `EstimOpt.OutputFile` is given; 
 
 | field | content |
 |---|---|
-| `bhat`, `std` | `[beta; one value for each transformation parameter, fixed ones included; log(sigma)]` and the standard errors (`NaN` for a fixed parameter). |
+| `bhat`, `std` | `[beta; one value for each transformation parameter, fixed ones included; log(sigma)]` and the standard errors (`NaN` for a fixed parameter; `NaN` for every parameter when the matrix behind them is not positive definite, see Standard errors). |
 | `bhat_full`, `std_full` | The same with one entry for Y, each column of Xa and each column of Xh (`NaN` where no transformation). |
 | `LL`, `LL0` | Log-likelihood of the model and of the linear model of Y with a constant only. |
 | `stats` | `[LL0; LL; 1 - LL/LL0; AICc/n; n; number of estimated parameters]`. |
