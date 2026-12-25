@@ -22,7 +22,7 @@ MATLAB code for maximum likelihood regression with Box–Cox or exponential tran
 - After an estimation check `Results.gain`: above 0.001 or `NaN` means that the maximum of the likelihood was not reached (a warning is printed; see README, Convergence). The exit flag of `fminunc` does not tell: it is usually 5 in both cases.
 - Standard errors that are `NaN` for every parameter (with a warning) mean that the matrix behind them is not positive definite: the estimates are not at a maximum, a parameter is not identified, a regressor with an exponential transformation varies little around a large mean (subtract a constant from it: the same model), or `HessEstFix = 0` was used. Do not report such estimates before the cause is known (README, Standard errors).
 - For a fixed data set the result is deterministic; `BOXCOX_loop` draws its starting values from the global random stream (`rng`).
-- `BOXCOX` leaves the last point of `fminunc` in `global B_backup` (through `outputf` of Tools) and sets `format shortG; format compact`. Run `clear global B_backup` before estimating a DCE model in the same session, or it may start from these values.
+- `BOXCOX` leaves the last point of `fminunc` in `global B_backup` (through `outputf` of Tools) and sets `format shortG; format compact`. It never starts from `B_backup` itself; starting values go into `EstimOpt.b0`. With Tools before 25 December 2026 run `clear global B_backup` before estimating a DCE or CDM model in the same session, or it may start from these values.
 
 ## Conventions of the owner
 

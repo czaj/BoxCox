@@ -162,7 +162,7 @@ The table is printed. A file is written only if `EstimOpt.OutputFile` is given; 
 | `EstimOpt`, `OptimOpt` | Options as used. |
 | `OutputFile`, `OutputLog` | Only with `EstimOpt.OutputFile`: full path of the file written (`''` if it could not be written; a warning is printed) and of the diary of the session (`''` if none is on, or if it was started under a relative name in another folder). |
 
-`BOXCOX` sets the display format of the session to `shortG` and `compact`. Its output function (`outputf` of Tools) leaves the last point of `fminunc` in the global variable `B_backup`, which the models of the DCE package take as starting values when the number of parameters is the same: run `clear global B_backup` before estimating such a model in the same session.
+`BOXCOX` sets the display format of the session to `shortG` and `compact`. Its output function (`outputf` of Tools) leaves the last point of `fminunc` in the global variable `B_backup`. `BOXCOX` itself does not read that variable: its starting values are those of `EstimOpt.b0` or its own. The models of the DCE and CDM packages leave values of another estimation aside unless `EstimOpt.UseBackup = 1` (with Tools before 25 December 2026 they take them as starting values when the number of parameters is the same: run `clear global B_backup` first).
 
 ## Tests
 
