@@ -182,4 +182,4 @@ Mikołaj Czajkowski. *BoxCox: Box–Cox regression in MATLAB*. Zenodo, [doi:10.5
 
 Creative Commons Attribution 4.0 International (CC BY 4.0), see `LICENSE`. The code comes without warranty of any kind.
 
-Changes since the last release: [CHANGELOG.md](CHANGELOG.md).
+Changes between the releases: [CHANGELOG.md](CHANGELOG.md).

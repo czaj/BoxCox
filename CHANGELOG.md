@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (after 1.0.0)
+## 1.1.0 (26 December 2026)
 
 Estimate again:
 
