@@ -30,7 +30,7 @@ Keep the variables of an exponential transformation at a moderate scale: `exp(th
 ## Requirements
 
 - MATLAB with the Optimization Toolbox (`fminunc`) and the Statistics and Machine Learning Toolbox (`regress`, `normcdf`; `unifrnd` and `normrnd` in `BOXCOX_loop` and the demo). Tested with R2026b.
-- The [Tools](https://github.com/czaj/Tools) library: `cprintf`, `rgb`, `numdiff`, `outputf`, `pv`, `star_sig`, `star_sig_cell`, and `jacobianest`, `hessian` from its `DERIVESTsuite` folder.
+- The [Tools](https://github.com/czaj/Tools) library: `cprintf`, `rgb`, `numdiff`, `outputf`, `pv`, `star_sig`, `star_sig_cell`, and `jacobianest`, `hessian` from its `DERIVESTsuite` folder (needed for the default standard errors). Without them `BOXCOX` stops with the error `BOXCOX:Tools` before the estimation.
 
 ## Installation
 

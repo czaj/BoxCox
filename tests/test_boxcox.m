@@ -124,6 +124,14 @@ catch problem
     id = problem.identifier;
 end
 assert(strcmp(id,'BOXCOX:inputs'),'6: three inputs');
+kept = path; putBack = onCleanup(@() path(kept));  % Tools without its subfolder DERIVESTsuite, and not at all: said before the estimation
+rmpath(fileparts(which('jacobianest')));
+[~,id] = failure(IN,struct('TransStruct',[1 NaN NaN NaN],'Diagnostics','off'));
+R1 = estimate(IN,struct('TransStruct',[1 NaN NaN NaN],'Diagnostics','off','HessEstFix',1));
+rmpath(fileparts(which('outputf')));
+[~,id1] = failure(IN,struct('HessEstFix',1));
+clear putBack
+assert(strcmp(id,'BOXCOX:Tools') && all(R1.std > 0) && strcmp(id1,'BOXCOX:Tools'),'6: Tools not on the path, or without its subfolders');
 
 %% 7. optional results file
 tdir = tempname; mkdir(tdir);                      % the files of this test, removed at the end

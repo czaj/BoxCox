@@ -43,7 +43,8 @@ Changed default (a value that you set yourself is kept):
 
 Fixed: crashes when Y and two or more regressors share the exponential parameter and with some
 option values; start values of exponential variance parameters; the option `'central'`;
-`BOXCOX_loop` returns the best run also when a results file is written.
+`BOXCOX_loop` returns the best run also when a results file is written; the error `BOXCOX:Tools`
+before the estimation when Tools or its subfolders are not on the path.
 
 New: `EstimOpt.OutputFile` writes the table to a file, `Results.OutputFile` and the last line of
 the output say where it is. An existing file is kept, the new one is `<name>(1).xlsx`,

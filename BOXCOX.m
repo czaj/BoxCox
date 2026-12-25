@@ -81,6 +81,9 @@ end
 if ~isscalar(EstimOpt.HessEstFix) || ~any(EstimOpt.HessEstFix == [0 1 2 3]) % any other value left Results.hess undefined after the estimation
     error('BOXCOX:HessEstFix','EstimOpt.HessEstFix must be 0, 1, 2 or 3 (see README, Standard errors)')
 end
+if exist('outputf','file') ~= 2 || (EstimOpt.HessEstFix > 1 && exist('jacobianest','file') ~= 2) % otherwise it stops later, without DERIVESTsuite after the estimation
+    error('BOXCOX:Tools','BOXCOX needs the Tools library (https://github.com/czaj/Tools) on the path, with its subfolders: addpath(genpath(''<folder of Tools>''))')
+end
 if ~isfield(EstimOpt, 'NP') || isempty(EstimOpt.NP)
     EstimOpt.NP = size(INPUT.Y,1);
 end
