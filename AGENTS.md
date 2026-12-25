@@ -32,7 +32,7 @@ MATLAB code for maximum likelihood regression with Box–Cox or exponential tran
 
 ## Where the results are
 
-`BOXCOX` writes a results file only when `EstimOpt.OutputFile` is set, so set it whenever you estimate a model for the user, for example `EstimOpt.OutputFile = fullfile(pwd,'boxcox_<model>.xlsx')`. After you estimate a model for the user, always tell the user where the results are: give a link to the results file (the path on the line `Results saved to:` at the end of the output, also in `Results.OutputFile`) and, when the user may want the full screen output, to the log (`Screen output saved to:`, `Results.OutputLog`; `BOXCOX` reports a log only if a diary is on). Quote estimates from that file or from the returned struct, with standard errors and significance stars (*** p<0.01, ** p<0.05, * p<0.10).
+`BOXCOX` writes a results file only when `EstimOpt.OutputFile` is set, so set it whenever you estimate a model for the user, for example `EstimOpt.OutputFile = fullfile(pwd,'boxcox_<model>.xlsx')`. If that file exists it is kept and the new one is `boxcox_<model>(1).xlsx`: take the name from `Results.OutputFile`. After you estimate a model for the user, always tell the user where the results are: give a link to the results file (the path on the line `Results saved to:` at the end of the output, also in `Results.OutputFile`) and, when the user may want the full screen output, to the log (`Screen output saved to:`, `Results.OutputLog`; `BOXCOX` reports a log only if a diary is on). Quote estimates from that file or from the returned struct, with standard errors and significance stars (*** p<0.01, ** p<0.05, * p<0.10).
 
 ## Changing the code
 

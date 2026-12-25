@@ -16,7 +16,9 @@ function Results = BOXCOX(INPUT, varargin) % INPUT,EstimOpt
 %     HessEstFix    covariance matrix: 3 inverse of the observed Hessian at the estimates
 %                   (default), 1 BHHH, 2 BHHH with more accurate scores
 %     NamesY, NamesA, NamesH   names for the table
-%     OutputFile    name of a results file (none is written without it)
+%     OutputFile    name of a results file (none is written without it). An existing file is
+%                   kept and the new one is <name>(1), <name>(2), ... (Results.OutputFile);
+%                   xlsOverwrite = 1 replaces it
 %
 %   Results    estimates (bhat), standard errors (std; NaN if the matrix behind them is not
 %              positive definite), log-likelihood (LL), the printed table (R_out) and more;
@@ -90,6 +92,9 @@ if ~isfield(EstimOpt, 'spacing') || isempty(EstimOpt.spacing)
 end
 if ~isfield(EstimOpt, 'precision') || isempty(EstimOpt.precision)
     EstimOpt.precision = 4;
+end
+if ~isfield(EstimOpt, 'xlsOverwrite') || isempty(EstimOpt.xlsOverwrite)
+    EstimOpt.xlsOverwrite = 0; % an existing results file is kept
 end
 
 % set OptimOpt
@@ -652,6 +657,15 @@ if isfield(EstimOpt,'OutputFile') && ~isempty(EstimOpt.OutputFile) % written onl
     end
     if isempty(regexp(fname,'^([A-Za-z]:[\\/]|[\\/])','once')) % a name without a folder is relative to the current folder
         fname = fullfile(pwd,fname);
+    end
+    if ~isequal(EstimOpt.xlsOverwrite,1) && exist(fname,'file') == 2 % the first name that is free, as in Tools (writeResultsXlsx)
+        disp(['The existing file is kept (EstimOpt.xlsOverwrite = 1 replaces it): ' fname])
+        [fdir,fbase] = fileparts(fname);
+        i = 1;
+        while exist(fname,'file') == 2
+            fname = fullfile(fdir,sprintf('%s(%d)%s',fbase,i,fext));
+            i = i + 1;
+        end
     end
     S_out = cell(9,size(Results.R_out,2));
     S_out(2:9,1) = {'LL at convergence';'LL of the linear model with a constant only';'1 - LL/LL0';'AICc/n';'n (observations)';'k (parameters)';'Covariance matrix';'Significance'};

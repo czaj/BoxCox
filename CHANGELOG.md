@@ -39,5 +39,6 @@ option values; start values of exponential variance parameters; the option `'cen
 `BOXCOX_loop` returns the best run also when a results file is written.
 
 New: `EstimOpt.OutputFile` writes the table to a file, `Results.OutputFile` and the last line of
-the output say where it is; tests (`tests/run_BoxCox_tests.m`), a full README, `AGENTS.md` for AI
-coding agents.
+the output say where it is. An existing file is kept, the new one is `<name>(1).xlsx`,
+`<name>(2).xlsx`, ...; `EstimOpt.xlsOverwrite = 1` replaces it. Tests
+(`tests/run_BoxCox_tests.m`), a full README, `AGENTS.md` for AI coding agents.

@@ -116,7 +116,8 @@ Missing values are not handled: remove the rows with `NaN` first (otherwise `fmi
 | `NamesY`, `NamesA`, `NamesH` | `'Y'`, `'1'`, `'2'`, ... | Names for the table (cell arrays of character vectors or string arrays). |
 | `spacing`, `precision` | 4, 4 | Layout of the printed table. |
 | `NP`, `NVARA` | rows of Y, columns of Xa | Read from the data. Leave them unset: they are not compared with the data, and another `NP` gives wrong statistics (`LL0`, `stats`). `Results.EstimOpt` holds both, so remove them before you use it with other data. |
-| `OutputFile` | no file | Name of a results file. The table and the statistics of the model are written to it (`.xlsx` if the name has no extension; `.csv` and the other formats of `writecell` work as well; an existing sheet is replaced). A name without a folder is taken relative to the current folder. With `BOXCOX_loop` the file is written once, for the run that is returned (that run is estimated once more from its starting values). |
+| `OutputFile` | no file | Name of a results file. The table and the statistics of the model are written to it (`.xlsx` if the name has no extension; `.csv` and the other formats of `writecell` work as well). An existing file is kept: the new one gets `(1)`, `(2)`, ... added to its name, and `Results.OutputFile` holds that name. A name without a folder is taken relative to the current folder. With `BOXCOX_loop` the file is written once, for the run that is returned (that run is estimated once more from its starting values). |
+| `xlsOverwrite` | 0 | 1 replaces an existing results file (its first sheet, if it is a workbook). |
 
 ## Standard errors
 

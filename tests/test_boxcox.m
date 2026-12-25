@@ -141,8 +141,20 @@ assert(strcmp(C{1,1},'Box-Cox-exponential regression model') && abs(C{5,2} - R.D
 k = find(strcmp(C(:,1),'LL at convergence'));
 assert(isscalar(k) && abs(C{k,2} - R.LL) < 1e-6,'7: statistics in the results file');
 assert(~isfield(estimate(IN,rmfield(E,'OutputFile')),'OutputFile'),'7: no file and no field unless asked for');
+E.OutputFile = f(1:end-5);                         % an existing file is kept, also when the name has no extension; the other data show in the table
+[txt,R1] = evalc('BOXCOX(struct(''Y'',2*IN.Y,''Xa'',X),E)');
+C1 = readcell(R1.OutputFile);
+assert(strcmp(R1.OutputFile,[f(1:end-5) '(1).xlsx']) && contains(txt,['Results saved to: ' R1.OutputFile]) && contains(txt,['The existing file is kept (EstimOpt.xlsOverwrite = 1 replaces it): ' f]) && isequaln(readcell(f),C) && ...
+    abs(C1{strcmp(C1(:,1),'LL at convergence'),2} - R1.LL) < 1e-6,'7: an existing results file is kept');
+E.xlsOverwrite = 1; E.OutputFile = f;
+R1 = estimate(struct('Y',2*IN.Y,'Xa',X),E);
+C1 = readcell(f);
+assert(strcmp(R1.OutputFile,f) && abs(C1{strcmp(C1(:,1),'LL at convergence'),2} - R1.LL) < 1e-6 && numel(dir(fullfile(tdir,'*.xlsx'))) == 2,'7: xlsOverwrite = 1 replaces the results file');
+E = rmfield(E,'xlsOverwrite');
+E2 = E; E2.OutputFile = fullfile(tdir,'tmp_test_boxcox_output.csv'); R1 = estimate(IN,E2); R2 = estimate(IN,E2);
+assert(strcmp(R2.OutputFile,strrep(R1.OutputFile,'.csv','(1).csv')) && isfile(R1.OutputFile) && isfile(R2.OutputFile),'7: an existing csv file is kept');
 [~,tname] = fileparts(tdir);
-E2 = E; E2.OutputFile = fullfile(tdir,'..',tname,'tmp_test_boxcox_output.xlsx');   % the same file, named with ".."
+E2 = E; E2.OutputFile = fullfile(tdir,'..',tname,'tmp_test_boxcox_output.xlsx');   % the same folder, named with ".."
 [txt,R] = evalc('BOXCOX(IN,E2)');
 lines = strsplit(txt,newline);
 assert(isfile(R.OutputFile) && any(startsWith(lines,'Results saved to: ') & contains(lines,R.OutputFile)),'7: the line and Results.OutputFile give the same path');
