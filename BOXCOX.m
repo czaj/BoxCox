@@ -19,7 +19,7 @@ function Results = BOXCOX(INPUT, varargin) % INPUT,EstimOpt
 %     OutputFile    name of a results file (none is written without it)
 %
 %   Results    estimates (bhat), standard errors (std), log-likelihood (LL), the printed
-%              table (R_out) and more; gain - above 0.001 if the maximum was not reached
+%              table (R_out) and more; gain - above 0.001 or NaN if the maximum was not reached
 %
 % The model, all options, all fields of Results and an example are in README.md. Needs the
 % Tools library (https://github.com/czaj/Tools). See also BOXCOX_loop.
@@ -414,18 +414,38 @@ else
 end      
 
 % In badly conditioned models fminunc gets stuck before the maximum, with the same exit flag (5) as at the maximum.
-% The gain in the log-likelihood that one more step promises tells the two apart. The search then goes on with BHHH steps.
-[b_tmp,LL_tmp,g_tmp,Results.gain,n_step] = BHHH_steps(INPUT,EstimOpt,Results.bhat,Results.exitf ~= 0); % exitf = 0: limit of iterations
-if n_step > 0
-    cprintf(rgb('DarkOrange'), 'fminunc stopped before the maximum of the likelihood. The search went on: %d BHHH steps, log-likelihood %+.4f\n', n_step, LL - LL_tmp)
-    Results.bhat = b_tmp;
-    LL = LL_tmp;
-    Results.g = g_tmp;
-    if EstimOpt.HessEstFix == 0 % the Hessian belongs to the point where fminunc stopped
-        [Results.bhat,LL,Results.exitf,Results.output,Results.g,Results.hess] = fminunc(LLfun,b_tmp,OptimOpt);
+% The gain in the log-likelihood that one more step promises tells the two apart. The search then goes on with BHHH steps:
+% from the linear model, because fminunc may have led to a region without a way out, and from the point where fminunc stopped.
+[~,~,~,Results.gain] = BHHH_steps(INPUT,EstimOpt,Results.bhat,0);
+if ~(Results.gain <= 1e-3) && Results.exitf ~= 0 % exitf = 0: limit of iterations
+    [b_2,LL_2,g_2,gain_2,n_2] = BHHH_steps(INPUT,EstimOpt,[],200);
+    n_max = 1000;
+    if gain_2 <= 1e-3 % a maximum is known: a short search from the other point
+        n_max = 200;
+    end
+    [b_tmp,LL_tmp,g_tmp,Results.gain,n_step] = BHHH_steps(INPUT,EstimOpt,Results.bhat,n_max);
+    from = '';
+    if n_2 > 0 && LL_2 < LL_tmp - 1e-6
+        b_tmp = b_2;
+        LL_tmp = LL_2;
+        g_tmp = g_2;
+        Results.gain = gain_2;
+        n_step = n_2;
+        from = ' from the linear model';
+    end
+    if n_step > 0
+        cprintf(rgb('DarkOrange'), 'fminunc stopped before the maximum of the likelihood. The search went on: %d BHHH steps%s, log-likelihood %+.6g\n', n_step, from, LL - LL_tmp)
+        Results.bhat = b_tmp;
+        LL = LL_tmp;
+        Results.g = g_tmp;
+        if EstimOpt.HessEstFix == 0 % the Hessian belongs to the point where fminunc stopped
+            [Results.bhat,LL,Results.exitf,Results.output,Results.g,Results.hess] = fminunc(LLfun,b_tmp,OptimOpt);
+        end
     end
 end
-if Results.gain > 1e-3
+if isnan(Results.gain)
+    cprintf(rgb('DarkOrange'), 'WARNING: At the estimates the log-likelihood does not depend on one of the parameters, or its derivatives overflow: the maximum may not have been reached\n')
+elseif Results.gain > 1e-3
     cprintf(rgb('DarkOrange'), 'WARNING: The maximum of the likelihood was not reached: one more step promises a gain of %.4f in the log-likelihood\n', Results.gain)
 end
 
@@ -661,78 +681,188 @@ if isfield(EstimOpt,'OutputFile') && ~isempty(EstimOpt.OutputFile) % written onl
 end
 
 
-function [b,f,g,gain,n] = BHHH_steps(INPUT,EstimOpt,b,go)
-% BHHH steps from b to the maximum of the likelihood (at most 1000, central differences), made if the first one promises
-% a gain in the log-likelihood, g'*inv(h)*g/2, of more than 0.001 and go is true.
+function [b,f,g,gain,n] = BHHH_steps(INPUT,EstimOpt,b,n_max)
+% BHHH steps from b (empty: from the linear model) to the maximum of the likelihood, at most n_max, made if the first one
+% promises a gain in the log-likelihood, g'*inv(h)*g/2, of more than 0.001.
 % f, g, gain - negative log-likelihood, its gradient and the promised gain at the b returned; n - number of steps
-OO = struct('GradObj','on','Hessian','user-supplied','FinDiffType','central');
-LLfun = @(B) LL_boxcox_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,struct('GradObj','off'),B);
-
-% regressors with an exponential parameter theta of their own, and the constant (see move)
-TS = EstimOpt.TransStruct;
-act = EstimOpt.TransActive(EstimOpt.TransActive0 == 1) == 1; % the different transformation parameters: estimated or fixed
-par = zeros(size(TS)); % the parameter of each variable, 0 if it is not transformed
-par(~isnan(TS)) = EstimOpt.TransStructX;
-e = find(TS(2:EstimOpt.NVARA+1) < 0 & TS(2:EstimOpt.NVARA+1) ~= TS(1));
-e = e(act(par(1+e)));
-pos = EstimOpt.NVARA + cumsum(act);
-th = pos(par(1+e)); % position of theta in b
-c = find(isnan(TS(2:EstimOpt.NVARA+1))); % regressors that are not transformed
-w = zeros(numel(c),1);
-if ~isempty(e)
-    w = pinv(INPUT.Xa(:,c))*ones(size(INPUT.Xa,1),1); % INPUT.Xa(:,c)*w is the constant: one column of ones, or dummies
-    if max(abs(INPUT.Xa(:,c)*w - 1)) > 1e-8 % there is none
-        e = [];
-        th = [];
-    end
+%
+% Derivatives and steps are those of q (to_q, to_b): the parameters of the same model when each transformation is normalised to
+% the value 0 and the slope 1 at the mean of its variable. In b, a transformation parameter and the coefficients are closely
+% correlated, and at theta = 0 the column exp(theta*x) equals the constant: the coefficients of the two grow without limit on
+% both sides of it, so that a search cannot pass from one sign of theta to the other. In q the likelihood is smooth there.
+M.c = isnan(EstimOpt.TransStruct(2:EstimOpt.NVARA+1))'; % regressors that are not transformed
+M.w = pinv(INPUT.Xa(:,M.c))*ones(size(INPUT.Xa,1),1); % INPUT.Xa(:,M.c)*M.w is the constant: one column of ones, or dummies
+M.v = [mean(INPUT.Y,1),mean(INPUT.Xa,1),mean(INPUT.Xh,1)]';
+const = max(abs(INPUT.Xa(:,M.c)*M.w - 1)) < 1e-8;
+if isempty(b)
+    M.on = const;
+    b = linear_model(INPUT,EstimOpt,M);
 end
 
 n = 0;
 while 1
-    [f,g,h] = LL_boxcox_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,OO,b);
+    f = sum(LL_obs(INPUT,EstimOpt,b));
+    M.on = const;
+    q = to_q(b,EstimOpt,M);
+    if ~(abs(sum(LL_obs(INPUT,EstimOpt,to_b(q,EstimOpt,M))) - f) <= 1e-9*(1 + abs(f))) % theta = 0 or an overflow
+        M.on = false; % no constant, or no q: the parameters as they are
+        q = b;
+    end
+    LLfun = @(q) LL_obs(INPUT,EstimOpt,to_b(q,EstimOpt,M));
+    LL = LLfun(q);
+    j = zeros(numel(LL),numel(q));
+    d2 = zeros(numel(q),1);
+    e2 = zeros(numel(q),1);
+    for i = 1:numel(q) % central differences: scores, second derivatives of f and the rounding error of these
+        d = zeros(numel(q),1);
+        d(i) = eps^(1/3)*max(abs(q(i)),1);
+        LL_p = LLfun(q + d);
+        LL_m = LLfun(q - d);
+        j(:,i) = (LL_p - LL_m)/(2*d(i));
+        d2(i) = sum((LL_p - LL) - (LL - LL_m))/d(i)^2;
+        e2(i) = eps*sum(abs(LL(LL_p ~= LL | LL_m ~= LL)))/d(i)^2;
+    end
+    g = sum(j,1)';
+    h = j'*j;
+    % the scores of a parameter that only one observation identifies (a dummy with a single 1) vanish at the maximum, and h with
+    % them: there the second derivative takes their place
+    i = diag(h) < 0.01*d2 & d2 > 100*e2;
+    h = h + diag(d2.*i);
     s = sqrt(diag(h));
-    if any(s == 0) || ~all(isfinite([g; h(:)])) % a parameter without effect on the likelihood
+    if any(s == 0) || ~all(isfinite([f; h(:)])) % a parameter without effect on the likelihood, or an overflow
         gain = NaN;
         break
     end
-    step = -(pinv(h./(s*s'))*(g./s))./s; % scaled, so that the units of the variables do not matter
+    % the same for a direction d that one observation dominates (the only member of the reference group of dummies, an outlier): h is
+    % updated so that h*d is the observed change of the gradient along d (BFGS)
+    C = pinv(h./(s*s'))./(s*s'); % scaled, so that the units of the variables do not matter
+    h_u = h;
+    for i = find(sum((j*C).*j,2) > 0.99)'
+        d = C*j(i,:)';
+        d = d*1e-4/max(abs(d)./max(abs(q),1));
+        y = (sum(numdiff(LLfun,LL,q + d,true),1) - sum(numdiff(LLfun,LL,q - d,true),1))'/2;
+        h_n = h_u - (h_u*d)*(h_u*d)'/(d'*h_u*d) + y*y'/(d'*y);
+        if d'*y > 0 && all(diag(h_n) > 0) && all(isfinite(h_n(:)))
+            h_u = h_n;
+        end
+    end
+    s = sqrt(diag(h_u));
+    step = -(pinv(h_u./(s*s'))*(g./s))./s;
     gain = -g'*step/2;
-    if ~go || n == 1000 || ~(gain > 1e-6) || (n == 0 && ~(gain > 1e-3))
+    if ~(gain >= 0) % rounding has spoilt the update
+        step = -C*g;
+        gain = -g'*step/2;
+    end
+    if n == n_max || ~(gain > 1e-6) || (n == 0 && ~(gain > 1e-3))
         break
     end
     a = 1;
-    b_n = move(b,step,e,th,c,w);
-    f_n = LLfun(b_n);
+    f_n = sum(LLfun(q + step));
     while isreal(f_n) && f_n < f && a < 1000 % a longer step, while the likelihood rises
-        b_2 = move(b,2*a*step,e,th,c,w);
-        f_2 = LLfun(b_2);
+        f_2 = sum(LLfun(q + 2*a*step));
         if ~(isreal(f_2) && f_2 < f_n)
             break
         end
         a = 2*a;
-        b_n = b_2;
         f_n = f_2;
     end
     while ~(isreal(f_n) && f_n < f) && a > 1e-6 % a shorter step, until the likelihood rises
         a = a/2;
-        b_n = move(b,a*step,e,th,c,w);
-        f_n = LLfun(b_n);
+        f_n = sum(LLfun(q + a*step));
     end
-    if ~(isreal(f_n) && f_n < f)
+    if ~(isreal(f_n) && f_n < f) || (a > 1 && f - f_n < min(1e-3,gain/2)) % no rise, or next to nothing in a flat direction
         break
     end
-    b = b_n;
+    b = to_b(q + a*step,EstimOpt,M);
     n = n + 1;
+end
+if n_max > 0 % the gradient in b
+    [f,g] = LL_boxcox_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,struct('GradObj','on','Hessian','off','FinDiffType','central'),b);
 end
 
 
-function b_n = move(b,step,e,th,c,w)
-% The point that a step leads to. At theta = 0 the column exp(theta*x) equals the constant, and the coefficients of the two
-% grow without limit on both sides of it, so that a search cannot pass from one sign of theta to the other. The step is
-% therefore made in the coefficients of (exp(theta*x)-1)/theta, b(e).*theta, and of the constant, b(c) + w*sum(b(e)), in
-% which the likelihood is smooth at theta = 0.
-b_n = b + step;
-if ~isempty(e)
-    b_n(e) = (b(e).*b(th) + step(e).*b(th) + b(e).*step(th))./b_n(th);
-    b_n(c) = b_n(c) + w*(sum(b(e)) + sum(step(e)) - sum(b_n(e)));
+function q = to_q(b,EstimOpt,M)
+q = b;
+if M.on
+    K = EstimOpt.NVARA;
+    [t,d,s] = at_mean(b,EstimOpt,M);
+    q(1:K) = b(1:K).*d(2:end)/d(1);
+    q(M.c) = q(M.c) + M.w*(b(1:K)'*t(2:end) - t(1))/d(1);
+    q(end) = b(end) + s - log(d(1));
+end
+
+
+function b = to_b(q,EstimOpt,M)
+b = q;
+if M.on
+    K = EstimOpt.NVARA;
+    [t,d,s] = at_mean(q,EstimOpt,M); % the transformation parameters in q are those in b
+    b(1:K) = q(1:K)*d(1)./d(2:end);
+    b(M.c) = b(M.c) - M.w*(b(1:K)'*t(2:end) - t(1));
+    b(end) = q(end) - s + log(d(1));
+end
+
+
+function b = linear_model(INPUT,EstimOpt,M)
+% the linear regression as a point of the model: lambda = 1 (in the variance function: weighted least squares), exponential
+% transformations with little curvature
+K = EstimOpt.NVARA;
+TS = EstimOpt.TransStruct;
+r = [max(abs(INPUT.Y - M.v(1)),[],1),max(abs(INPUT.Xa - M.v(2:K+1)'),[],1),max(abs(INPUT.Xh - M.v(K+2:end)'),[],1)];
+p = ones(size(TS));
+p(TS < 0) = 0.1./r(TS < 0);
+if TS(1) < 0
+    p(1) = log(p(1));
+end
+p(TS < 0 & (1:numel(TS)) > K + 1) = 0; % variance function
+z = find(TS(K+2:end) > 0);
+v = prod(INPUT.Xh(:,z) - 1,2); % variance function with lambda = 1
+q = regress(INPUT.Y./v,INPUT.Xa./v);
+s = 0.5*log(mean(((INPUT.Y - INPUT.Xa*q)./v).^2)) + sum(log(M.v(K+1+z) - 1));
+if M.on
+    q(M.c) = q(M.c) + M.w*(M.v(2:K+1)'*(q.*~M.c) - M.v(1)*~isnan(TS(1)));
+end
+b = to_b([q; p(EstimOpt.TransActive == 1)'; s],EstimOpt,M);
+
+
+function [t,d,s] = at_mean(b,EstimOpt,M)
+% at the means of the variables: value t and slope d of the transformations of Y and of the regressors (0 and 1 if there is
+% none), and s, the logarithm of the variance function
+b = full_b(b,EstimOpt);
+p = b(EstimOpt.NVARA+1:end-1);
+TS = EstimOpt.TransStruct';
+i = TS < 0 & TS == TS(1) & (1:numel(TS))' <= EstimOpt.NVARA + 1;
+p(i) = exp(p(i)); % exponential transformation of Y, and of the regressors that share its parameter
+t = zeros(size(p));
+d = ones(size(p));
+i = TS > 0;
+t(i) = (M.v(i).^p(i) - 1)./p(i);
+d(i) = M.v(i).^(p(i) - 1);
+i = i & p == 0;
+t(i) = log(M.v(i));
+i = TS < 0;
+t(i) = exp(p(i).*M.v(i));
+d(i) = p(i).*t(i);
+s = sum(log(t(EstimOpt.NVARA+2:end)));
+t = t(1:EstimOpt.NVARA+1);
+d = d(1:EstimOpt.NVARA+1);
+
+
+function b_full = full_b(b,EstimOpt)
+% one position for the transformation parameter of Y, of each regressor and of each variance variable (see LL_boxcox_MATlike)
+act = EstimOpt.TransActive(EstimOpt.TransActive0 == 1) == 1;
+p = zeros(numel(act),1);
+p(~act) = EstimOpt.NotActive;
+p(act) = b(EstimOpt.NVARA+1:end-1);
+b_full = NaN(2*EstimOpt.NVARA + EstimOpt.NVARH + 2,1);
+b_full([1:EstimOpt.NVARA,end]) = b([1:EstimOpt.NVARA,end]);
+b_full(EstimOpt.NVARA + find(~isnan(EstimOpt.TransStruct))) = p(EstimOpt.TransStructX);
+
+
+function LL = LL_obs(INPUT,EstimOpt,b)
+% negative log-likelihood of each observation at the estimated parameters b
+b = full_b(b,EstimOpt);
+LL = LL_boxcox(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,b);
+if EstimOpt.TransStruct(1) < 0 && EstimOpt.TransActive(1) == 1 && exp(b(EstimOpt.NVARA+1))*max(abs(INPUT.Y - mean(INPUT.Y))) < 1e-5
+    LL(:) = Inf; % exp(alpha*Y) is linear in Y: the log-likelihood has reached its limit for alpha -> 0, only rounding is left
 end

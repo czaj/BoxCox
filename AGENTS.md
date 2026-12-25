@@ -17,11 +17,11 @@ MATLAB code for maximum likelihood regression with Box–Cox or exponential tran
       matlab -batch "addpath('<BoxCox>'); addpath(genpath('<Tools>')); my_script"
 
 - Demo (a few seconds): replace `my_script` by `demo`.
-- Tests (about 15 s, exit code 1 if a check fails): `matlab -batch "run('<BoxCox>/tests/run_BoxCox_tests.m')"`. Run them after every change to an `.m` file and add a check for every defect you fix.
+- Tests (about 20 s, exit code 1 if a check fails): `matlab -batch "run('<BoxCox>/tests/run_BoxCox_tests.m')"`. Run them after every change to an `.m` file and add a check for every defect you fix.
 - `EstimOpt.Diagnostics = 'off'` shortens the log. To keep the printed output away from the screen use `[txt,Results] = evalc('BOXCOX(INPUT,EstimOpt)')`.
-- After an estimation check `Results.gain`: above 0.001 means that the maximum of the likelihood was not reached (a warning is printed; see README, Convergence). The exit flag of `fminunc` does not tell: it is usually 5 in both cases.
+- After an estimation check `Results.gain`: above 0.001 or `NaN` means that the maximum of the likelihood was not reached (a warning is printed; see README, Convergence). The exit flag of `fminunc` does not tell: it is usually 5 in both cases.
 - For a fixed data set the result is deterministic; `BOXCOX_loop` draws its starting values from the global random stream (`rng`).
-- `BOXCOX` leaves its estimates in `global B_backup` (through `outputf` of Tools) and sets `format shortG; format compact`. Run `clear global B_backup` before estimating a DCE model in the same session, or it may start from these values.
+- `BOXCOX` leaves the last point of `fminunc` in `global B_backup` (through `outputf` of Tools) and sets `format shortG; format compact`. Run `clear global B_backup` before estimating a DCE model in the same session, or it may start from these values.
 
 ## Conventions of the owner
 

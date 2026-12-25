@@ -1,5 +1,5 @@
 function test_boxcox
-% TEST_BOXCOX  Self-contained checks of BOXCOX on synthetic data (fixed seed, about 15 s).
+% TEST_BOXCOX  Self-contained checks of BOXCOX on synthetic data (fixed seed, about 20 s).
 %
 % The package is compared with an independent computation of the likelihood (refNLL below,
 % written from the model definition with normpdf) and with finite differences of it:
@@ -187,6 +187,44 @@ for c = cases'
     assert(all(abs(R.bhat - R2.bhat) < 0.05*R2.std) && max(abs(R.std./R2.std - 1)) < 0.05,'9: estimates and standard errors');
     assert(R.gain < 1e-3 && all(abs(R.bhat - truth) < 4*R.std),'9: Results.gain and parameter recovery');
 end
+
+%% 10. badly conditioned models: a regressor that varies little around a large mean, a search that starts next to theta = 0 (where
+%     fminunc also ends with FinDiffType = 'central'), a regressor with values near 0, a dummy that is 1 in one observation.
+%     The maximum: least squares at the best value of the transformation parameter
+d = double((1:n)' == 7);
+x1 = 20 + (X(:,2) - 1)/2; x2 = 0.0025 + 0.05*(X(:,2) - 1);
+L = X(:,[1 3])*[4;0.5] + 0.1*e;
+cases = {L + 2*exp(-1.5*(x1 - 20)),    [X(:,1) x1 X(:,3)], [NaN NaN -1 NaN],     @(p) exp(p*(x1 - 20)), [-5 -0.1], []
+         L + 2*exp(-0.8*X(:,2)),       X,                  [NaN NaN -1 NaN],     @(p) exp(p*X(:,2)),    [-4 -0.1], 2e-4
+         L + log(x2),                  [X(:,1) x2 X(:,3)], [NaN NaN 1 NaN],      @(p) bc(x2,p),         [-1 1.1],  []
+         L + 2*exp(-0.8*X(:,2)) + 3*d, [X d],              [NaN NaN -1 NaN NaN], @(p) exp(p*X(:,2)),    [-4 -0.1], []};
+for c = cases'
+    IN = struct('Y',c{1},'Xa',c{2});
+    E = quiet; E.TransStruct = c{3};
+    if ~isempty(c{6})
+        T = [IN.Xa(:,1) c{4}(c{6}) IN.Xa(:,3)]; k = T\IN.Y; E.b0 = [k; c{6}; log(std(IN.Y - T*k))];
+    end
+    [txt,R] = evalc('BOXCOX(IN,E)');
+    [~,f] = fminbnd(@(p) -olsLL(IN.Y,[IN.Xa(:,[1 3:end]) c{4}(p)]),c{5}(1),c{5}(2));
+    assert(R.LL > -f - 1e-3,'10: log-likelihood of the maximum');
+    assert(R.gain < 1e-3 && ~contains(txt,'WARNING'),'10: Results.gain at the maximum, no warning');
+end
+% the scores of a dummy for one observation vanish at the maximum, also if this observation is the reference group of other dummies
+E = quiet; E.TransStruct = NaN(1,5);
+[txt,R] = evalc('BOXCOX(IN,E)');
+assert(R.LL > olsLL(IN.Y,IN.Xa) - 1e-6 && R.gain < 1e-3 && ~contains(txt,'WARNING'),'10: linear model with a dummy for one observation');
+IN = struct('Y',exp(L/4),'Xa',[X(:,1) (1-d).*(X(:,2) > 2) (1-d).*(X(:,2) <= 2) X(:,3)]); E.TransStruct(1) = 1;
+[txt,R] = evalc('BOXCOX(IN,E)');
+assert(R.gain < 1e-3 && ~contains(txt,'WARNING'),'10: dummies whose reference group is one observation');
+% exponential transformation of Y in hundreds: at the default start, alpha = 1, exp(alpha*Y) is of the order of 1e90
+IN = struct('Y',100*log(X*[3;1;0.5] + 0.3*e),'Xa',X); E = quiet; E.TransStruct = [-1 NaN NaN NaN];
+[txt,R] = evalc('BOXCOX(IN,E)');
+[~,f] = fminbnd(@(p) -olsLL(exp(exp(p)*IN.Y),X) - n*p - exp(p)*sum(IN.Y),-7,-3);
+assert(R.LL > -f - 1e-3 && R.gain < 1e-3 && ~contains(txt,'WARNING'),'10: exponential transformation of Y in hundreds');
+% a parameter without effect on the likelihood: gain NaN and a warning
+IN = struct('Y',L,'Xa',[X(:,1) 0*x1 X(:,3)]); E.TransStruct = [NaN NaN -1 NaN];
+[txt,R] = evalc('BOXCOX(IN,E)');
+assert(isnan(R.gain) && contains(txt,'WARNING'),'10: parameter without effect on the likelihood');
 end
 
 %% ------------------------------------------------------------------ helpers
@@ -284,4 +322,9 @@ if nargout > 1
     end
     seH = sqrt(diag(inv(Hm)));
 end
+end
+
+function LL = olsLL(Y,X)
+% log-likelihood of the linear model at its maximum
+LL = -numel(Y)/2*(log(2*pi*mean((Y - X*(X\Y)).^2)) + 1);
 end

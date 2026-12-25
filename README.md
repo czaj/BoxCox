@@ -131,9 +131,11 @@ No robust (sandwich) covariance is computed. `p-value` is the two-sided normal t
 
 ## Convergence
 
-`fminunc` works with a numerical gradient here, and in badly conditioned models it gets stuck before the maximum of the likelihood. Its exit flag does not show this: it is usually 5, as at the maximum. `BOXCOX` therefore computes the gain in the log-likelihood that one more step promises (`Results.gain`). Above 0.001 the search goes on with BHHH steps, and a line of the output says so; if the maximum is still not reached, a warning is printed and `Results.gain` stays above 0.001: estimate again from the point where the search ended (`EstimOpt.b0 = Results.bhat`, without the fixed parameters) or with `BOXCOX_loop`. No steps are added when `fminunc` ended at `MaxIter` or `MaxFunEvals`.
+`fminunc` works with a numerical gradient here, and in badly conditioned models it gets stuck before the maximum of the likelihood. Its exit flag does not show this: it is usually 5, as at the maximum. `BOXCOX` therefore computes the gain in the log-likelihood that one more step promises (`Results.gain`). Above 0.001 the search goes on with BHHH steps, once from the point where `fminunc` stopped and once from the linear regression; the better result is returned and a line of the output says so. No steps are added when `fminunc` ended at `MaxIter` or `MaxFunEvals`.
 
-This matters most for an exponential transformation of a regressor: the default search starts at `theta = 0`, where the transformed variable equals the constant, and when `theta` is negative `fminunc` alone ends at a small positive value instead. The other models are those in which Y and a regressor share an exponential parameter, and those with two Box–Cox variance variables, or with one that has values very close to 1 (model 5 of `demo.m`).
+If the maximum is still not reached, a warning is printed and `Results.gain` stays above 0.001. It is `NaN`, also with a warning, when the log-likelihood does not depend on one of the parameters at the estimates (for example because `exp(theta*x)` is practically 0 for every observation) or when its derivatives overflow. Estimate again from the point where the search ended (`EstimOpt.b0 = Results.bhat`, without the fixed parameters), from other starting values or with `BOXCOX_loop`. If the warning stays, the likelihood may have no maximum: `log(alpha)` of an exponential transformation of Y can fall without limit when Y is a linear or concave function of the regressors, and the parameter of a regressor without effect can go to infinity. A `Results.gain` of practically 0 shows a maximum, not that there is no higher one: for an exponential transformation of a regressor compare starting values with `theta` below and above 0.
+
+This matters most for an exponential transformation of a regressor: the default search starts at `theta = 0`, where the transformed variable equals the constant, and when `theta` is negative `fminunc` alone ends at a small positive value instead. `fminunc` also stops early in models in which Y and a regressor share an exponential parameter, with a transformed regressor that has values near 0 (such as shares) or varies little around a large mean, and with two Box–Cox variance variables, or one that has values very close to 1 (model 5 of `demo.m`). With variables that are far from the order of 1 it can happen in every kind of model.
 
 ## Output
 
@@ -149,17 +151,17 @@ The table is printed. A file is written only if `EstimOpt.OutputFile` is given; 
 | `R_out` | The printed table as a cell array, ready for `writecell(Results.R_out,'file.xlsx')`. |
 | `hess`, `ihess`, `jacobian` | Hessian (or BHHH matrix), its inverse, and the scores (`HessEstFix` 1 and 2). |
 | `exitf`, `output`, `g`, `b0_old` | Exit flag and output structure of `fminunc`; gradient at the estimates; starting values used. |
-| `gain` | Gain in the log-likelihood that one more step promises: practically 0 at the maximum, above 0.001 when it was not reached (see Convergence). |
+| `gain` | Gain in the log-likelihood that one more step promises: practically 0 at the maximum, above 0.001 or `NaN` when it was not reached (see Convergence). |
 | `EstimOpt`, `OptimOpt` | Options as used. |
 | `OutputFile`, `OutputLog` | Only with `EstimOpt.OutputFile`: full path of the file written (`''` if it could not be written; a warning is printed) and of the diary of the session (`''` if none is on, or if it was started under a relative name in another folder). |
 
-`BOXCOX` sets the display format of the session to `shortG` and `compact`. Its output function (`outputf` of Tools) leaves the estimates in the global variable `B_backup`, which the models of the DCE package take as starting values when the number of parameters is the same: run `clear global B_backup` before estimating such a model in the same session.
+`BOXCOX` sets the display format of the session to `shortG` and `compact`. Its output function (`outputf` of Tools) leaves the last point of `fminunc` in the global variable `B_backup`, which the models of the DCE package take as starting values when the number of parameters is the same: run `clear global B_backup` before estimating such a model in the same session.
 
 ## Tests
 
     matlab -batch "run('<path>/BoxCox/tests/run_BoxCox_tests.m')"
 
-runs `tests/test_boxcox.m` (about 15 s) and ends with an error if a check fails. The test compares the log-likelihood, the gradient and both kinds of standard errors with an independent computation on simulated data, and checks that the true parameters are recovered. It needs Tools on the path or in a folder `Tools` next to `BoxCox`.
+runs `tests/test_boxcox.m` (about 20 s) and ends with an error if a check fails. The test compares the log-likelihood, the gradient and both kinds of standard errors with an independent computation on simulated data, and checks that the true parameters are recovered. It needs Tools on the path or in a folder `Tools` next to `BoxCox`.
 
 ## How to cite
 
