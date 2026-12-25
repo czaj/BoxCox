@@ -28,7 +28,7 @@ MATLAB code for maximum likelihood regression with Box–Cox or exponential tran
 
 - Standard errors from the inverse of the observed Hessian: set `EstimOpt.HessEstFix = 3`. The default (1) is BHHH; do not use 0 for inference (see README, Standard errors). No robust (sandwich) covariance unless the user asks for it.
 - Report estimates with standard errors and significance stars, `***` p<0.01, `**` p<0.05, `*` p<0.10, with the legend, and keep non-significant estimates.
-- The stars printed for `Theta`, `Sigma` and `Lambda` test the reported value against 0. Say what is tested, or compute the relevant test (`Lambda` = 1 linear, `Lambda` = 0 logarithm, `Theta` = 1 no effect, which is 0 in `Results.bhat`) from `Results.bhat` and `Results.std`. `Results.ihess`, for joint tests, has no rows for fixed parameters; `Results.bhat` does.
+- The stars printed for `Theta`, `Sigma` and `Lambda` test the reported value against 0. Say what is tested, or compute the relevant test (`Lambda` = 1 linear, `Lambda` = 0 logarithm, `Theta` = 1 no effect, which is 0 in `Results.bhat`) from `Results.bhat` and `Results.std`. `Results.ihess`, for joint tests, has no rows for fixed parameters; `Results.bhat` does (its elements that belong to `ihess` are `Results.bhat(~isnan(Results.std))`).
 
 ## Where the results are
 

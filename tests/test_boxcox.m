@@ -96,6 +96,7 @@ R1 = estimate(IN,E);
 [bols,~,~,~,st] = regress(log(IN.Y),X);
 assert(max(abs(R1.bhat(1:3) - bols)) < 1e-4,'5: coefficients equal OLS of log(Y)');
 assert(R1.bhat(4) == 0 && isnan(R1.std(4)),'5: fixed parameter reported with its value and no standard error');
+assert(isequal(sqrt(diag(R1.ihess)),R1.std(~isnan(R1.std))),'5: Results.ihess has the estimated parameters only, in the order of Results.bhat');
 s2 = st(4)*(n-3)/n;                               % ML variance
 assert(abs(R1.LL - (-n/2*(log(2*pi*s2) + 1) - sum(log(IN.Y)))) < 1e-4,'5: log-likelihood of the log-linear model');
 E.NotActive = 1e-12;                              % abs(lambda) equal to EstimOpt.EPS: the power formula, next to the logarithm

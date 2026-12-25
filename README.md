@@ -153,7 +153,7 @@ The table is printed. A file is written only if `EstimOpt.OutputFile` is given; 
 | `stats` | `[LL0; LL; 1 - LL/LL0; AICc/n; n; number of estimated parameters]`. |
 | `DetailsA`, `DetailsTS`, `DetailsHet`, `DetailsSIG`, `R` | Coefficient, standard error and p-value as reported, by block and stacked. |
 | `R_out` | The printed table as a cell array, ready for `writecell(Results.R_out,'file.xlsx')`. |
-| `hess`, `ihess`, `jacobian` | Hessian (or BHHH matrix), its inverse, and the scores (`HessEstFix` 1 and 2). |
+| `hess`, `ihess`, `jacobian` | Hessian (or BHHH matrix), its inverse, and the scores (`HessEstFix` 1 and 2), for the estimated parameters only: in the order of `bhat`, but without the fixed parameters. The rows of `ihess` belong to `bhat(~isnan(std))` when standard errors are available. |
 | `exitf`, `output`, `g`, `b0_old` | Exit flag and output structure of `fminunc`; gradient at the estimates; starting values used. |
 | `gain` | Gain in the log-likelihood that one more step promises: practically 0 at the maximum, above 0.001 or `NaN` when it was not reached (see Convergence). |
 | `EstimOpt`, `OptimOpt` | Options as used. |
