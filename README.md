@@ -25,7 +25,7 @@ The standard deviation of the error is multiplied by `abs((z^lambda - 1)/lambda)
 
 The likelihood is that of `y`: it contains the Jacobian of the transformation of the dependent variable, `(lambda - 1)*log(y)` or `log(alpha) + alpha*y`.
 
-Keep the variables of an exponential transformation at a moderate scale: `exp(theta*x)` overflows during the search when `theta*x` gets large, and `fminunc` then stops with `returned Inf`.
+Keep the variables of an exponential transformation at a moderate scale: `exp(theta*x)` overflows during the search when `theta*x` gets large, and `fminunc` then stops with `returned Inf`. From a regressor with large values that vary little, such as a calendar year, subtract a constant `c`. The model stays the same: `theta`, `sigma` and the log-likelihood do not change, and the coefficient is multiplied by `exp(theta*c)`.
 
 ## Requirements
 
@@ -123,14 +123,14 @@ Missing values are not handled: remove the rows with `NaN` first (otherwise `fmi
 
 | `HessEstFix` | covariance matrix |
 |---|---|
-| 3 (default) | Inverse of the numerical Hessian of the log-likelihood at the estimates (the observed Hessian, `hessian` of DERIVESTsuite). |
-| 1 | BHHH: inverse of the outer product of the numerical scores (`numdiff`). The default until 25 December 2026, also of version 1.0.0. |
+| 3 (default) | Inverse of the numerical Hessian of the log-likelihood at the estimates (the observed Hessian, `hessian` of DERIVESTsuite). In a model with a constant it is calculated in parameters in which every transformation has the value 0 and the slope 1 at the mean of its variable, and carried over to the parameters of the table (delta method): in those themselves it would depend on the last digits of the search when a transformed regressor varies little around its mean. |
+| 1 | BHHH: inverse of the outer product of the numerical scores (`numdiff`). The default until 25 December 2026, also of version 1.0.0. The standard errors can be off by up to 100%, without a sign, for a transformed regressor that varies little around a large mean (such as values from 10 to 11): use 3 or 2 there. |
 | 2 | BHHH with scores from `jacobianest` (slower, more accurate derivatives). |
 | 0 | Inverse of the Hessian returned by `fminunc`. With a numerical gradient this matrix is imprecise: in test models its standard errors differed from those of option 3 by up to several hundred percent, and in half of them it was not positive definite. Not recommended. |
 
 The line "Covariance matrix:" under the table, and the same row of the results file, say which one was used. The estimates do not depend on it.
 
-If the matrix is not positive definite, its inverse is not a covariance matrix (variances can be negative): every standard error is then `NaN`, a warning is printed, and the table has no p-values and no stars. The estimates are not at a maximum of the likelihood (see Convergence), a parameter is not identified (collinear regressors, a parameter without effect on the likelihood), or the matrix is inaccurate: option 0, and option 3 when a regressor with an exponential transformation varies little around a large mean (values of 20 to 21, a calendar year). Then subtract a constant from this regressor. The model stays the same: `theta`, `sigma` and the log-likelihood do not change, and the coefficient is multiplied by `exp(theta*c)`. Version 1.0.0 and earlier printed standard errors of 0.0000 with the p-value `NaN` in this case, next to others that looked ordinary but cannot be relied on.
+If the matrix is not positive definite, its inverse is not a covariance matrix (variances can be negative): every standard error is then `NaN`, a warning is printed, and the table has no p-values and no stars. The estimates are not at a maximum of the likelihood (see Convergence), a parameter is not identified (collinear regressors, a parameter without effect on the likelihood), or the matrix is inaccurate (option 0). Version 1.0.0 and earlier printed standard errors of 0.0000 with the p-value `NaN` in this case, next to others that looked ordinary but cannot be relied on.
 
 No robust (sandwich) covariance is computed. `p-value` is the two-sided normal test of the reported coefficient against 0, and the stars mean `***` p<0.01, `**` p<0.05, `*` p<0.10. For `Theta` and `Sigma` the reported value and its standard error (delta method) refer to `exp(theta)`, `exp(alpha)` and `sigma`, so the test against 0 is not informative for them: no effect of an exponential transformation is `Theta = 1`. For `Lambda`, 0 is the logarithm and 1 the linear form.
 

@@ -74,8 +74,9 @@ E = quiet; E.TransStruct = TS; E.b0 = truth; E.HessEstFix = 3;
 R3 = estimate(IN,E);
 nll = @(b) refNLL(IN.Y,IN.Xa,zeros(n,0),TS,b);
 assert(abs(R3.LL + sum(nll(R3.bhat))) < 1e-8*abs(R3.LL),'3: log-likelihood');
-[~,seH] = refSE(nll,R3.bhat);
-assert(max(abs(R3.std./seH - 1)) < 5e-3,'3: observed-Hessian standard errors');
+[~,seH] = refSE(nll,R3.bhat);                      % 1% too small here: the estimates are 2e-4 standard errors from the maximum, see BOXCOX (observed_hessian)
+se = profileSE(@(p) olsLL(exp(exp(p)*IN.Y),[X(:,1) exp(exp(p)*X(:,2:3))]) + n*p + exp(p)*sum(IN.Y),R3.bhat(4),R3.std(4));
+assert(abs(R3.std(4)/se - 1) < 2e-3 && max(abs(R3.std./seH - 1)) < 0.02,'3: observed-Hessian standard errors');
 assert(all(abs(R3.bhat - truth) < 4*R3.std),'3: parameter recovery');
 assert(max(abs(R3.DetailsTS([1 3 4],1) - exp(exp(R3.bhat(4))))) < 1e-12,'3: reported Theta is the base exp(alpha)');
 
@@ -224,6 +225,17 @@ for c = cases'
     assert(R.LL > -f - 1e-3,'10: log-likelihood of the maximum');
     assert(R.gain < 1e-3 && ~contains(txt,'WARNING'),'10: Results.gain at the maximum, no warning');
 end
+% the default standard error of the transformation parameter against the curvature of the profile likelihood (least squares for each
+% value of the parameter). The second derivatives in the parameters themselves gave 0.3 to 1.9 times as much, or nothing, because
+% the search ends a little before the maximum
+for c = {-1, 20, @(p,x) exp(p*(x - 20)), -0.4; -1, 5, @(p,x) exp(p*(x - 5)), 0.8; 1, 5, @(p,x) bc(x,p), 0.4; 1, 20, @(p,x) 20*bc(x/20,p), 1.8}'
+    [k,m,T,p] = c{:}; x3 = m + (X(:,2) - 1)/2;
+    IN1 = struct('Y',X(:,[1 3])*[4;0.5] + 2*T(p,x3) + 0.1*e,'Xa',[X(:,1) x3 X(:,3)]); E = quiet; E.TransStruct = [NaN NaN k NaN];
+    [txt,R] = evalc('BOXCOX(IN1,E)');
+    se = profileSE(@(p) olsLL(IN1.Y,[X(:,[1 3]) T(p,x3)]),R.bhat(4),R.std(4));
+    assert(R.gain < 1e-3 && ~contains(txt,'WARNING') && abs(R.std(4)/se - 1) < 0.01,'10: standard error %.4g of a transformation parameter, %.4g from the profile likelihood',R.std(4),se);
+    assert(max(max(abs(R.ihess*R.hess - eye(5)))) < 1e-3,'10: Results.ihess is not the inverse of Results.hess');
+end
 % the scores of a dummy for one observation vanish at the maximum, also if this observation is the reference group of other dummies
 E = quiet; E.TransStruct = NaN(1,5);
 [txt,R] = evalc('BOXCOX(IN,E)');
@@ -351,6 +363,12 @@ if nargout > 1
     end
     seH = sqrt(diag(inv(Hm)));
 end
+end
+
+function se = profileSE(LL,p,step)
+% standard error of a parameter from the curvature of its profile log-likelihood: the same as from the inverse of the Hessian
+h = 0.05*step;
+se = 1/sqrt(-(LL(p + h) - 2*LL(p) + LL(p - h))/h^2);
 end
 
 function LL = olsLL(Y,X)

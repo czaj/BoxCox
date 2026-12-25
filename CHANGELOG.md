@@ -22,6 +22,11 @@ Standard errors to recompute:
 - Tables with standard errors of 0.0000 and p-values `NaN`: the matrix behind them was not
   positive definite and none of the standard errors of the model can be relied on. They are now
   `NaN`, with a warning.
+- Models with a transformed regressor that varies little around a large mean (such as values from
+  10 to 11 or from 15 to 16) with `HessEstFix = 1`, the default of 1.0.0: the standard errors of its
+  coefficient, of its transformation parameter and of the constant can be off by up to 100%, because
+  the scores are not accurate enough. Those of the new default are right, and so are those of
+  `HessEstFix = 2`.
 
 Changed default (a value that you set yourself is kept):
 
@@ -31,7 +36,9 @@ Changed default (a value that you set yourself is kept):
   little (up to 6% in five models of `demo.m`), for a misspecified one by more. With a Box-Cox
   variance variable that has values close to 1 (model 5 of `demo.m`) BHHH is far off also for a
   correct model: in a simulation 1.5 times the spread of the estimates, the new standard errors
-  0.98 to 1.01 times. The output says which matrix was used. The old behaviour:
+  0.98 to 1.01 times. The Hessian is calculated in parameters that are centred at the means of the
+  variables, so that the standard errors of a transformed regressor with little variation do not
+  depend on the last digits of the search. The output says which matrix was used. The old behaviour:
   `EstimOpt.HessEstFix = 1`.
 
 Fixed: crashes when Y and two or more regressors share the exponential parameter and with some

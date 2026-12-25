@@ -480,7 +480,7 @@ elseif EstimOpt.HessEstFix == 2
 	Results.jacobian_full = jacobianest(@(B) LL_boxcox(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,B),Results.bhat_full);
 elseif EstimOpt.HessEstFix == 3
 	b_est = Results.bhat([ones(1,EstimOpt.NVARA),EstimOpt.TransActive(EstimOpt.TransActive0 == 1),1] == 1); ... % the estimated parameters only
-	Results.hess = hessian(@(B) LL_boxcox_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,struct('GradObj','off'),B),b_est);
+	[Results.hess,Results.ihess,p_h] = observed_hessian(INPUT,EstimOpt,b_est,Results.gain <= 1e-3);
 end
 if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.jacobian = Results.jacobian_full; ...
@@ -493,9 +493,10 @@ if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
     Results.hess = Results.jacobian'*Results.jacobian;
 end
 
-Results.ihess = inv(Results.hess);
-s_h = sqrt(abs(diag(Results.hess)));
-[~,p_h] = chol(Results.hess./(s_h*s_h')); % scaled, so that the units of the variables do not matter
+if EstimOpt.HessEstFix ~= 3
+    Results.ihess = inv(Results.hess);
+    [~,p_h] = chol(unit_diagonal(Results.hess));
+end
 if p_h > 0 || ~all(diag(Results.ihess) > 0) % the inverse is not a covariance matrix: negative variances, imaginary standard errors
     cprintf(rgb('DarkOrange'), 'WARNING: The matrix behind the standard errors (HessEstFix = %d) is not positive definite: the estimates are not at a maximum of the likelihood, a parameter is not identified, or the matrix is inaccurate. Standard errors are not available (NaN)\n', EstimOpt.HessEstFix)
     Results.ihess(:) = NaN;
@@ -713,10 +714,7 @@ function [b,f,g,gain,n] = BHHH_steps(INPUT,EstimOpt,b,n_max)
 % the value 0 and the slope 1 at the mean of its variable. In b, a transformation parameter and the coefficients are closely
 % correlated, and at theta = 0 the column exp(theta*x) equals the constant: the coefficients of the two grow without limit on
 % both sides of it, so that a search cannot pass from one sign of theta to the other. In q the likelihood is smooth there.
-M.c = isnan(EstimOpt.TransStruct(2:EstimOpt.NVARA+1))'; % regressors that are not transformed
-M.w = pinv(INPUT.Xa(:,M.c))*ones(size(INPUT.Xa,1),1); % INPUT.Xa(:,M.c)*M.w is the constant: one column of ones, or dummies
-M.v = [mean(INPUT.Y,1),mean(INPUT.Xa,1),mean(INPUT.Xh,1)]';
-const = max(abs(INPUT.Xa(:,M.c)*M.w - 1)) < 1e-8;
+[M,const] = means(INPUT,EstimOpt);
 if isempty(b)
     M.on = const;
     b = linear_model(INPUT,EstimOpt,M);
@@ -802,6 +800,46 @@ end
 if n_max > 0 % the gradient in b
     [f,g] = LL_boxcox_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,struct('GradObj','on','Hessian','off','FinDiffType','central'),b);
 end
+
+
+function [h,h_inv,p] = observed_hessian(INPUT,EstimOpt,b,at_max)
+% Hessian of the negative log-likelihood at the estimates b, and its inverse; p > 0 if it is not positive definite.
+%
+% At the maximum (at_max) it is calculated in the parameters q of BHHH_steps and carried over to b with the derivatives of b(q).
+% Second derivatives with respect to b itself hold one term more: the gradient times the curvature of q(b). It is zero at the
+% maximum, but the search ends a little before it, and when a transformed regressor varies little around its mean the curvature
+% is so large that this term changed the standard errors by up to 90 percent without a sign, or left none at all.
+M = means(INPUT,EstimOpt);
+LLfun = @(b) sum(LL_obs(INPUT,EstimOpt,b));
+f = LLfun(b);
+q = to_q(b,EstimOpt,M);
+if at_max && M.on && abs(LLfun(to_b(q,EstimOpt,M)) - f) <= 1e-9*(1 + abs(f)) % there is no q without a constant, at theta = 0 or after an overflow
+    h_q = hessian(@(q) LLfun(to_b(q,EstimOpt,M)),q);
+    [h_1,s] = unit_diagonal(h_q);
+    [~,p] = chol(h_1);
+    d = jacobianest(@(q) to_b(q,EstimOpt,M),q); % derivatives of b with respect to q
+    h_inv = (d./s')*inv(h_1)*(d./s')';
+    h = d'\h_q/d;
+else
+    h = hessian(@(b) LL_boxcox_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xh,EstimOpt,struct('GradObj','off'),b),b);
+    h_inv = inv(h);
+    [~,p] = chol(unit_diagonal(h));
+end
+
+
+function [h,s] = unit_diagonal(h)
+% scaled, so that the units of the variables do not matter
+s = sqrt(abs(diag(h)));
+h = h./(s*s');
+
+
+function [M,const] = means(INPUT,EstimOpt)
+% what to_q and to_b need: the means of the variables, and how to write the constant with the regressors that are not transformed
+M.c = isnan(EstimOpt.TransStruct(2:EstimOpt.NVARA+1))'; % regressors that are not transformed
+M.w = pinv(INPUT.Xa(:,M.c))*ones(size(INPUT.Xa,1),1); % INPUT.Xa(:,M.c)*M.w is the constant: one column of ones, or dummies
+M.v = [mean(INPUT.Y,1),mean(INPUT.Xa,1),mean(INPUT.Xh,1)]';
+const = max(abs(INPUT.Xa(:,M.c)*M.w - 1)) < 1e-8;
+M.on = const;
 
 
 function q = to_q(b,EstimOpt,M)
